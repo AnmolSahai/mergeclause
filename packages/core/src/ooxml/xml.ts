@@ -1,5 +1,5 @@
 import { XMLValidator } from "fast-xml-parser";
-import { DocGitError } from "../errors.js";
+import { MergeclauseError } from "../errors.js";
 
 const ILLEGAL_XML = /[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g;
 
@@ -49,7 +49,7 @@ export function assertWellFormed(xml: string, label: string): void {
   if (result === true) return;
   const message = result.err?.msg ?? "invalid XML";
   const line = result.err?.line ?? "?";
-  throw new DocGitError(`${label} is not well-formed XML (${message} at line ${line})`, 3, "invalid");
+  throw new MergeclauseError(`${label} is not well-formed XML (${message} at line ${line})`, 3, "invalid");
 }
 
 export function wordDate(iso: string): string {
@@ -77,7 +77,7 @@ export function ensureContentOverride(xml: string, partName: string, contentType
   if (xml.includes(`PartName="${partName}"`)) return xml;
   const override = `<Override PartName="${partName}" ContentType="${contentType}"/>`;
   if (!xml.includes("</Types>")) {
-    throw new DocGitError("[Content_Types].xml has no Types root", 3, "invalid");
+    throw new MergeclauseError("[Content_Types].xml has no Types root", 3, "invalid");
   }
   return xml.replace("</Types>", `${override}</Types>`);
 }
@@ -88,7 +88,7 @@ export function ensureRelationship(xml: string, type: string, target: string): s
   const next = Math.max(0, ...ids) + 1;
   const rel = `<Relationship Id="rId${next}" Type="${type}" Target="${target}"/>`;
   if (!xml.includes("</Relationships>")) {
-    throw new DocGitError("document relationships have no Relationships root", 3, "invalid");
+    throw new MergeclauseError("document relationships have no Relationships root", 3, "invalid");
   }
   return xml.replace("</Relationships>", `${rel}</Relationships>`);
 }

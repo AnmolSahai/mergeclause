@@ -1,4 +1,4 @@
-# Contributing
+# Contributing to mergeclause
 
 Contributions require a Contributor License Agreement. Dual licensing (AGPL-3.0 for open source, plus a paid commercial license) is impossible to maintain if inbound patches stay solely under the AGPL.
 

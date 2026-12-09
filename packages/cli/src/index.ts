@@ -2,7 +2,8 @@
 import { Command, CommanderError } from "commander";
 import { pathToFileURL } from "node:url";
 import {
-  DocGitError,
+  MergeclauseError,
+  LEGACY_STORE_DIR,
   PRODUCT_SLUG,
   PRODUCT_VERSION,
   STORE_DIR,
@@ -18,8 +19,8 @@ import {
   mergeFiles,
   readLog,
   semanticDiffFiles,
-} from "@redlinegit/core";
-import { serveStdio } from "@redlinegit/mcp";
+} from "mergeclause-core";
+import { serveStdio } from "mergeclause-mcp";
 
 export interface Io {
   stdout: (chunk: string) => void;
@@ -41,10 +42,13 @@ export async function main(argv: string[], io: Io = defaultIo): Promise<number> 
   program.exitOverride();
   program.name(PRODUCT_SLUG).description("Git-style version control for Word and PDF contracts").version(PRODUCT_VERSION);
 
-  program.command("init").description(`Create a ${STORE_DIR} repository in the current directory`).action(async () => {
-    await initRepo(process.cwd());
-    io.stdout(`initialized ${STORE_DIR}\n`);
-  });
+  program
+    .command("init")
+    .description(`Create a ${STORE_DIR} repository. An existing ${LEGACY_STORE_DIR} store is kept.`)
+    .action(async () => {
+      const store = await initRepo(process.cwd());
+      io.stdout(`initialized ${store}\n`);
+    });
 
   program
     .command("commit")
@@ -146,7 +150,7 @@ export async function main(argv: string[], io: Io = defaultIo): Promise<number> 
   try {
     await program.parseAsync(argv, { from: "user" });
   } catch (error) {
-    if (error instanceof DocGitError) {
+    if (error instanceof MergeclauseError) {
       io.stderr(`${error.message}\n`);
       return error.exitCode;
     }

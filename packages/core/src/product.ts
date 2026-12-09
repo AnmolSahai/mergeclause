@@ -1,16 +1,10 @@
 /**
- * Placeholder product identity.
- *
- * redlinegit is the v0.1 name because the npm package and the GitHub
- * user/org namespace were both free on 2026-12-09. clausegit and lexgit
- * were free on npm but taken as GitHub users. pactgit was free but collides
- * with the Pact contract-testing tool this audience already uses.
- * github.com/docgit is taken.
- *
- * Rename PRODUCT_SLUG (and the package names that must match it) to rebrand.
- * STORE_DIR is the on-disk repository directory from the DocGit working title.
+ * Product identity. The npm package, the CLI bin, and the GitHub name are mergeclause.
+ * New repositories live in STORE_DIR. LEGACY_STORE_DIR is still read when it is the
+ * only store present, so a checkout created as .docgit keeps working.
  */
-export const PRODUCT_SLUG = "redlinegit";
-export const PRODUCT_TITLE = "RedlineGit";
-export const STORE_DIR = ".docgit";
+export const PRODUCT_SLUG = "mergeclause";
+export const PRODUCT_TITLE = "mergeclause";
+export const STORE_DIR = ".mergeclause";
+export const LEGACY_STORE_DIR = ".docgit";
 export const PRODUCT_VERSION = "0.1.0";

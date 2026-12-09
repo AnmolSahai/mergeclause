@@ -1,4 +1,4 @@
-# Evaluating RedlineGit v0.1
+# Evaluating mergeclause v0.1
 
 Run the synthetic suite. Do not score the tool on real client documents checked into the repo. `pnpm test` generates fixtures from `torture-tests/generate.ts` and checks the behavior below. `pnpm run bench:02` prints the case 02 diff timing. Do not copy a timing from this file; the command is the measurement.
 

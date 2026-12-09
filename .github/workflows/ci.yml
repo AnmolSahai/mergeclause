@@ -1,4 +1,4 @@
-name: ci
+name: mergeclause
 
 on:
   push:

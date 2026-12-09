@@ -41,7 +41,7 @@ for (const entry of readdirSync(store)) {
       } catch {
         continue;
       }
-      if (typeof manifest.name !== "string" || manifest.name.startsWith("@redlinegit/")) continue;
+      if (typeof manifest.name !== "string" || manifest.name === "mergeclause" || manifest.name.startsWith("mergeclause-")) continue;
       const id = `${manifest.name}@${manifest.version ?? "?"}`;
       if (seen.has(id)) continue;
       seen.add(id);

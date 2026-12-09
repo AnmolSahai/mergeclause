@@ -1,4 +1,4 @@
-import { DocGitError } from "../errors.js";
+import { MergeclauseError } from "../errors.js";
 import { escapeAttr, escapeXml } from "./xml.js";
 
 export interface ParaSlice {
@@ -73,7 +73,7 @@ export interface SplitParagraph {
 export function splitParagraph(xml: string): SplitParagraph {
   const openEnd = xml.indexOf(">");
   if (openEnd < 0 || !xml.endsWith("</w:p>")) {
-    throw new DocGitError("malformed w:p element", 3, "invalid");
+    throw new MergeclauseError("malformed w:p element", 3, "invalid");
   }
   const open = xml.slice(0, openEnd + 1);
   const rest = xml.slice(openEnd + 1, xml.length - "</w:p>".length);

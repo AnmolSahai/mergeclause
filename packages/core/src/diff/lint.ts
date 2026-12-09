@@ -4,7 +4,7 @@ import { z } from "zod";
 import type { DocumentAst } from "../ast/schema.js";
 import { extractCapitalizedUses } from "../ast/terms.js";
 import { numericValues } from "../ast/text.js";
-import { DocGitError } from "../errors.js";
+import { MergeclauseError } from "../errors.js";
 import { parseFile } from "../parsers/parse.js";
 
 const STOP_TERMS = new Set([
@@ -75,7 +75,7 @@ export async function loadPlaybook(path: string): Promise<Playbook> {
   const raw = await readFile(path, "utf8");
   const parsed = PlaybookSchema.safeParse(parseYaml(raw));
   if (!parsed.success) {
-    throw new DocGitError(parsed.error.issues.map((issue) => `${issue.path.join(".")}: ${issue.message}`).join("; "), 3, "usage");
+    throw new MergeclauseError(parsed.error.issues.map((issue) => `${issue.path.join(".")}: ${issue.message}`).join("; "), 3, "usage");
   }
   return parsed.data;
 }

@@ -1,12 +1,12 @@
-export type DocGitErrorCode = "conflict" | "policy" | "invalid" | "usage";
+export type MergeclauseErrorCode = "conflict" | "policy" | "invalid" | "usage";
 
-export class DocGitError extends Error {
+export class MergeclauseError extends Error {
   readonly exitCode: number;
-  readonly code: DocGitErrorCode;
+  readonly code: MergeclauseErrorCode;
 
-  constructor(message: string, exitCode: number, code: DocGitErrorCode) {
+  constructor(message: string, exitCode: number, code: MergeclauseErrorCode) {
     super(message);
-    this.name = "DocGitError";
+    this.name = "MergeclauseError";
     this.exitCode = exitCode;
     this.code = code;
   }

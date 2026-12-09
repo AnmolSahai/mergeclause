@@ -8,7 +8,7 @@ import { main, type Io } from "../src/index.js";
 let root = "";
 
 beforeAll(async () => {
-  root = await mkdtemp(join(tmpdir(), "redlinegit-cli-"));
+  root = await mkdtemp(join(tmpdir(), "mergeclause-cli-"));
   await generateAll(root);
 });
 
@@ -32,7 +32,7 @@ describe("cli", () => {
     const goodCode = await main(["check", "--rules", join(new URL("../../../torture-tests/playbook.yaml", import.meta.url).pathname), join(root, "08-playbook/clean.docx")], good.io);
     expect(goodCode).toBe(0);
 
-    const outDir = await mkdtemp(join(tmpdir(), "redlinegit-cli-out-"));
+    const outDir = await mkdtemp(join(tmpdir(), "mergeclause-cli-out-"));
     const merge = capture();
     const mergeCode = await main(
       [

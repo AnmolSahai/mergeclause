@@ -10,14 +10,14 @@ import { TOOL_NAMES, createServer } from "../src/index.js";
 let root = "";
 
 beforeAll(async () => {
-  root = await mkdtemp(join(tmpdir(), "redlinegit-mcp-"));
+  root = await mkdtemp(join(tmpdir(), "mergeclause-mcp-"));
   await generateAll(root);
 });
 
 describe("mcp", () => {
   it("exposes the five contract tools and runs a semantic diff", async () => {
     const server = createServer();
-    const client = new Client({ name: "redlinegit-test", version: "0.0.0" });
+    const client = new Client({ name: "mergeclause-test", version: "0.0.0" });
     const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
     await Promise.all([server.connect(serverTransport), client.connect(clientTransport)]);
     const listed = await client.listTools();

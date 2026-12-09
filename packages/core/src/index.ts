@@ -1,10 +1,11 @@
 export {
+  LEGACY_STORE_DIR,
   PRODUCT_SLUG,
   PRODUCT_TITLE,
   PRODUCT_VERSION,
   STORE_DIR,
 } from "./product.js";
-export { DocGitError, type DocGitErrorCode } from "./errors.js";
+export { MergeclauseError, type MergeclauseErrorCode } from "./errors.js";
 export {
   ClauseSchema,
   CommentModelSchema,

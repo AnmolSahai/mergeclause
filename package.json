@@ -1,5 +1,5 @@
 {
-  "name": "redlinegit",
+  "name": "mergeclause-workspace",
   "private": true,
   "version": "0.1.0",
   "license": "AGPL-3.0-only",
@@ -9,14 +9,14 @@
   },
   "packageManager": "pnpm@10.33.4",
   "scripts": {
-    "build": "pnpm --filter @redlinegit/core build && pnpm --filter @redlinegit/mcp build && pnpm --filter @redlinegit/cli build",
-    "typecheck": "pnpm --filter @redlinegit/core build && pnpm --filter @redlinegit/mcp build && pnpm --filter @redlinegit/cli exec tsc -p tsconfig.json --noEmit",
+    "build": "pnpm --filter mergeclause-core build && pnpm --filter mergeclause-mcp build && pnpm --filter mergeclause build",
+    "typecheck": "pnpm --filter mergeclause-core build && pnpm --filter mergeclause-mcp build && pnpm --filter mergeclause exec tsc -p tsconfig.json --noEmit",
     "test": "vitest run",
     "license-check": "node scripts/check-licenses.mjs",
     "word-gate": "tsx scripts/word-gate.ts",
     "bench:02": "tsx scripts/bench-02.ts",
     "generate-fixtures": "tsx torture-tests/generate.ts",
-    "redlinegit": "tsx packages/cli/src/index.ts"
+    "mergeclause": "tsx packages/cli/src/index.ts"
   },
   "devDependencies": {
     "@types/node": "^22.15.3",

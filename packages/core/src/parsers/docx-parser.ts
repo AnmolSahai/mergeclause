@@ -8,7 +8,7 @@ import {
   type PersonModel,
 } from "../ast/schema.js";
 import { extractCrossRefs, extractDefinitions } from "../ast/terms.js";
-import { DocGitError } from "../errors.js";
+import { MergeclauseError } from "../errors.js";
 import { DocxFile } from "../ooxml/docx-file.js";
 import { commentAnchorIds, extractParagraphPlainText, sliceParagraphs } from "../ooxml/paragraphs.js";
 
@@ -41,7 +41,7 @@ export async function parseDocxBuffer(buf: Uint8Array): Promise<ParsedDocx> {
 
 async function parseDocxFile(file: DocxFile): Promise<DocumentAst> {
   const documentXml = await file.text("word/document.xml");
-  if (!documentXml) throw new DocGitError("docx is missing word/document.xml", 3, "invalid");
+  if (!documentXml) throw new MergeclauseError("docx is missing word/document.xml", 3, "invalid");
   const slices = sliceParagraphs(documentXml);
   const accepted = slices.map((slice) => extractParagraphPlainText(slice.xml).accepted);
   const numbered = assignNumbering(accepted);

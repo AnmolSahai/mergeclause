@@ -1,10 +1,10 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
-import { isAbsolute, join, relative, resolve, sep } from "node:path";
+import { basename, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { alignClauses } from "../diff/align.js";
 import { stripRawXml, type DocumentAst } from "../ast/schema.js";
 import { canonicalCompareText } from "../ast/text.js";
-import { DocGitError } from "../errors.js";
-import { PRODUCT_SLUG, PRODUCT_VERSION, STORE_DIR } from "../product.js";
+import { MergeclauseError } from "../errors.js";
+import { LEGACY_STORE_DIR, PRODUCT_SLUG, PRODUCT_VERSION, STORE_DIR } from "../product.js";
 import { parseFile } from "../parsers/parse.js";
 import { readHead, readObject, repoRoot, writeHeadRef, writeObject } from "./store.js";
 
@@ -40,13 +40,14 @@ export interface BlameEntry {
   text: string;
 }
 
-export async function initRepo(dir: string): Promise<void> {
-  const root = repoRoot(dir);
+export async function initRepo(dir: string): Promise<string> {
+  const root = await repoRoot(dir);
+  const storeName = basename(root);
   await mkdir(join(root, "objects"), { recursive: true });
   await mkdir(join(root, "refs", "heads"), { recursive: true });
   await writeFile(
     join(root, "config.json"),
-    `${JSON.stringify({ storeVersion: 1, product: PRODUCT_SLUG, version: PRODUCT_VERSION, storeDir: STORE_DIR }, null, 2)}\n`,
+    `${JSON.stringify({ storeVersion: 1, product: PRODUCT_SLUG, version: PRODUCT_VERSION, storeDir: storeName }, null, 2)}\n`,
   );
   const headPath = join(root, "HEAD");
   try {
@@ -54,6 +55,7 @@ export async function initRepo(dir: string): Promise<void> {
   } catch {
     await writeFile(headPath, "ref: refs/heads/main\n");
   }
+  return storeName;
 }
 
 export async function commitPaths(
@@ -61,7 +63,7 @@ export async function commitPaths(
   options: { message: string; files: string[]; author?: string; timestamp?: string },
 ): Promise<LogEntry> {
   await assertRepo(dir);
-  if (options.files.length === 0) throw new DocGitError("commit requires at least one file", 3, "usage");
+  if (options.files.length === 0) throw new MergeclauseError("commit requires at least one file", 3, "usage");
   const entries: TreeObject["entries"] = [];
   for (const file of options.files) {
     const path = repoRelative(dir, file);
@@ -112,11 +114,11 @@ export async function blameFile(dir: string, file: string): Promise<BlameEntry[]
   await assertRepo(dir);
   const path = repoRelative(dir, file);
   const log = await readLog(dir);
-  if (log.length === 0) throw new DocGitError("repository has no commits", 3, "usage");
+  if (log.length === 0) throw new MergeclauseError("repository has no commits", 3, "usage");
   const asts = new Map<string, DocumentAst | undefined>();
   for (const entry of log) asts.set(entry.hash, await astAt(dir, entry.hash, path));
   const head = asts.get(log[0]!.hash);
-  if (!head) throw new DocGitError(`${path} is not in HEAD`, 3, "usage");
+  if (!head) throw new MergeclauseError(`${path} is not in HEAD`, 3, "usage");
   return head.clauses.map((clause) => {
     let origin = log[0]!;
     for (let index = 0; index < log.length - 1; index += 1) {
@@ -158,9 +160,13 @@ async function astAt(dir: string, hash: string, path: string): Promise<DocumentA
 
 async function assertRepo(dir: string): Promise<void> {
   try {
-    await readFile(join(repoRoot(dir), "config.json"), "utf8");
+    await readFile(join(await repoRoot(dir), "config.json"), "utf8");
   } catch {
-    throw new DocGitError(`not a ${STORE_DIR} repository (run init)`, 3, "usage");
+    throw new MergeclauseError(
+      `not a ${STORE_DIR} repository (an existing ${LEGACY_STORE_DIR} store is still read; run init)`,
+      3,
+      "usage",
+    );
   }
 }
 
@@ -168,7 +174,7 @@ function repoRelative(dir: string, file: string): string {
   const abs = resolve(dir, file);
   const rel = relative(resolve(dir), abs);
   if (rel.length === 0 || rel.startsWith("..") || isAbsolute(rel)) {
-    throw new DocGitError(`${file} is outside the repository`, 3, "usage");
+    throw new MergeclauseError(`${file} is outside the repository`, 3, "usage");
   }
   return rel.split(sep).join("/");
 }

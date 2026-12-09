@@ -67,7 +67,7 @@ const specs: MergeSpec[] = [
     right: "right.docx",
     leftAuthor: "Left Counsel",
     rightAuthor: "Right Counsel",
-    expectAuthors: ["RedlineGit"],
+    expectAuthors: ["mergeclause"],
     expectTrackedChanges: false,
   },
 ];
