@@ -1,0 +1,19 @@
+services:
+  mergeclause:
+    build: .
+    image: mergeclause
+    volumes:
+      - .:/work
+    working_dir: /work
+  mcp-http:
+    build: .
+    image: mergeclause
+    entrypoint: ["mergeclause-mcp"]
+    command: ["--http", "--port", "8787"]
+    ports:
+      - "8787:8787"
+    environment:
+      MERGECLAUSE_MCP_TOKEN: ${MERGECLAUSE_MCP_TOKEN:-}
+    volumes:
+      - .:/work
+    working_dir: /work

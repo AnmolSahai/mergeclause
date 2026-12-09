@@ -1,0 +1,21 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "mergeclause",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-09",
+  "compatibility_flags": ["nodejs_compat"],
+  "alias": {
+    "node:module": "./shims/node-module.ts"
+  },
+  "secrets": {
+    "required": ["MERGECLAUSE_TOKEN"]
+  },
+  "observability": {
+    "enabled": true,
+    "logs": { "enabled": true, "head_sampling_rate": 1 },
+    "traces": { "enabled": true, "head_sampling_rate": 0.01 }
+  },
+  // No workers.dev subdomain and no preview URL until an operator turns them on.
+  "workers_dev": false,
+  "preview_urls": false
+}

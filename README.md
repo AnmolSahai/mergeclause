@@ -180,6 +180,34 @@ From a checkout, the MCP server is `node packages/cli/dist/index.js mcp`.
 
 </details>
 
+## Deploy
+
+### npx
+
+```bash
+npx mergeclause diff contract.docx return.pdf --semantic
+```
+
+`0.1.0` is not on npm yet. From a checkout, `pnpm exec mergeclause` is the same CLI.
+
+### Deploy on Docker
+
+```bash
+docker build -t mergeclause .
+docker run --rm -v "$PWD:/work" -w /work mergeclause diff a.docx b.pdf
+```
+
+[docs/deploy/docker.md](docs/deploy/docker.md)
+
+### Deploy on Cloudflare Workers
+
+```bash
+pnpm install --frozen-lockfile
+pnpm --dir deploy/cloudflare exec wrangler deploy
+```
+
+[docs/deploy/cloudflare.md](docs/deploy/cloudflare.md)
+
 ## MCP
 
 The same JSON works for Claude Code (`.mcp.json`) and Cursor (`.cursor/mcp.json`).
@@ -254,7 +282,8 @@ AGPL-3.0 for open source and evaluation; $499/mo flat commercial license for pro
 
 - `packages/core` (`mergeclause-core`) parses `.docx` and PDF, aligns clauses, tags the diff, lints the playbook, writes the three-way OOXML merge, and stores `.mergeclause`.
 - `packages/cli` (`mergeclause`) is `init`, `commit`, `log`, `blame`, `diff`, `merge`, `check`, and `mcp`.
-- `packages/mcp` (`mergeclause-mcp`) serves the five `doc_*` tools over stdio.
+- `packages/mcp` (`mergeclause-mcp`) serves the five `doc_*` tools over stdio, or streamable HTTP with `mergeclause-mcp --http`.
+- `deploy/cloudflare` is a stateless Worker: `POST /diff`, `POST /merge`, `POST /lint`, and `/mcp`.
 - `torture-tests` generates the fixtures and holds the end-to-end cases.
 - `tools/ooxml-validate` is the Open XML SDK checker used by `word-gate`.
 - `assets` holds the banner, wordmark, terminal transcript, and merge diagram.

@@ -39,6 +39,7 @@ export {
   lintDocument,
   lintFile,
   loadPlaybook,
+  parsePlaybook,
   PlaybookSchema,
   type LintViolation,
   type Playbook,

@@ -10,8 +10,8 @@
   "packageManager": "pnpm@10.33.4",
   "scripts": {
     "build": "pnpm --filter mergeclause-core build && pnpm --filter mergeclause-mcp build && pnpm --filter mergeclause build",
-    "typecheck": "pnpm --filter mergeclause-core build && pnpm --filter mergeclause-mcp build && pnpm --filter mergeclause exec tsc -p tsconfig.json --noEmit",
-    "test": "vitest run",
+    "typecheck": "pnpm --filter mergeclause-core build && pnpm --filter mergeclause-mcp build && pnpm --filter mergeclause exec tsc -p tsconfig.json --noEmit && pnpm --filter mergeclause-workers typecheck",
+    "test": "vitest run && pnpm --filter mergeclause-workers test",
     "license-check": "node scripts/check-licenses.mjs",
     "word-gate": "tsx scripts/word-gate.ts",
     "bench:02": "tsx scripts/bench-02.ts",

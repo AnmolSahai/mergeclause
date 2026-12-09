@@ -1,5 +1,5 @@
 # mergeclause-mcp
 
-stdio MCP server for [mergeclause](https://github.com/AnmolSahai/mergeclause). Tool names: `doc_semantic_diff`, `doc_three_way_merge`, `doc_resolve_conflict`, `doc_lint_playbook`, `doc_clause_blame`.
+MCP server for [mergeclause](https://github.com/AnmolSahai/mergeclause). Tool names: `doc_semantic_diff`, `doc_three_way_merge`, `doc_resolve_conflict`, `doc_lint_playbook`, `doc_clause_blame`. The tools take filesystem paths.
 
-The CLI starts it with `mergeclause mcp`.
+The CLI starts stdio with `mergeclause mcp`. `mergeclause mcp --http` and `mergeclause-mcp --http` serve streamable HTTP on port 8787 (`PORT`, `--port`, `--host`). `MERGECLAUSE_MCP_TOKEN` requires `Authorization: Bearer`. `GET /health` does not.

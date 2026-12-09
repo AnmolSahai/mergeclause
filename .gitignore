@@ -11,3 +11,7 @@ lo-profile/
 .tools/
 tools/ooxml-validate/bin/
 tools/ooxml-validate/obj/
+deploy/cloudflare/.wrangler/
+deploy/cloudflare/.dev.vars
+deploy/cloudflare/worker-configuration.d.ts
+deploy/cloudflare/test/oracle/

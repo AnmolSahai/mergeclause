@@ -1,0 +1,5 @@
+# Optional. When set, POST /diff, POST /merge, POST /lint, and /mcp require
+# `Authorization: Bearer <token>`. Leave it unset to disable auth.
+# Production: `wrangler secret put MERGECLAUSE_TOKEN` from this directory.
+# Do not commit a real token. `.dev.vars` is gitignored.
+MERGECLAUSE_TOKEN=

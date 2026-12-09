@@ -1,0 +1,27 @@
+{
+  "name": "mergeclause-workers",
+  "private": true,
+  "version": "0.1.0",
+  "license": "AGPL-3.0-only",
+  "type": "module",
+  "scripts": {
+    "oracle": "tsx test/write-oracle.ts",
+    "test": "tsx test/write-oracle.ts && MERGECLAUSE_TOKEN=test-token vitest run",
+    "typecheck": "wrangler types --config wrangler.jsonc && tsx test/write-oracle.ts && tsc -p tsconfig.json --noEmit && tsc -p test/tsconfig.json --noEmit",
+    "dry-run": "wrangler deploy --dry-run"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "1.32.2",
+    "mergeclause-core": "workspace:*",
+    "pdfjs-dist": "4.10.38",
+    "zod": "3.25.76"
+  },
+  "devDependencies": {
+    "@cloudflare/vitest-plugin": "1.11.1",
+    "@types/node": "^22.15.3",
+    "tsx": "^4.20.3",
+    "typescript": "5.9.3",
+    "vitest": "^4.1.0",
+    "wrangler": "4.172.1"
+  }
+}
