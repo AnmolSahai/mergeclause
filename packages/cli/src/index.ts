@@ -1,0 +1,175 @@
+#!/usr/bin/env node
+import { Command, CommanderError } from "commander";
+import { pathToFileURL } from "node:url";
+import {
+  DocGitError,
+  PRODUCT_SLUG,
+  PRODUCT_VERSION,
+  STORE_DIR,
+  blameFile,
+  commitPaths,
+  conflictsExitCode,
+  formatBlame,
+  formatLog,
+  formatSemanticDiff,
+  formatViolations,
+  initRepo,
+  lintFile,
+  mergeFiles,
+  readLog,
+  semanticDiffFiles,
+} from "@redlinegit/core";
+import { serveStdio } from "@redlinegit/mcp";
+
+export interface Io {
+  stdout: (chunk: string) => void;
+  stderr: (chunk: string) => void;
+}
+
+const defaultIo: Io = {
+  stdout: (chunk) => {
+    process.stdout.write(chunk);
+  },
+  stderr: (chunk) => {
+    process.stderr.write(chunk);
+  },
+};
+
+export async function main(argv: string[], io: Io = defaultIo): Promise<number> {
+  let exitCode = 0;
+  const program = new Command();
+  program.exitOverride();
+  program.name(PRODUCT_SLUG).description("Git-style version control for Word and PDF contracts").version(PRODUCT_VERSION);
+
+  program.command("init").description(`Create a ${STORE_DIR} repository in the current directory`).action(async () => {
+    await initRepo(process.cwd());
+    io.stdout(`initialized ${STORE_DIR}\n`);
+  });
+
+  program
+    .command("commit")
+    .description("Store a content-addressed snapshot of one or more contracts")
+    .requiredOption("-m, --message <message>")
+    .option("--author <author>", "commit author", PRODUCT_SLUG)
+    .argument("<files...>")
+    .action(async (files: string[], opts: { message: string; author: string }) => {
+      const entry = await commitPaths(process.cwd(), { message: opts.message, author: opts.author, files });
+      io.stdout(`${entry.hash.slice(0, 12)} ${entry.message}\n`);
+    });
+
+  program
+    .command("log")
+    .description("Print the commit DAG from HEAD")
+    .option("--json")
+    .action(async (opts: { json?: boolean }) => {
+      const entries = await readLog(process.cwd());
+      io.stdout(opts.json ? `${JSON.stringify(entries, null, 2)}\n` : `${formatLog(entries)}\n`);
+    });
+
+  program
+    .command("blame")
+    .description("Attribute each clause to the commit that introduced its current text")
+    .argument("<file>")
+    .option("--json")
+    .action(async (file: string, opts: { json?: boolean }) => {
+      const entries = await blameFile(process.cwd(), file);
+      io.stdout(opts.json ? `${JSON.stringify(entries, null, 2)}\n` : `${formatBlame(entries)}\n`);
+    });
+
+  program
+    .command("diff")
+    .description("Diff two .docx or .pdf contracts")
+    .argument("<left>")
+    .argument("<right>")
+    .option("--semantic", "classify legal changes and suppress formatting and renumbering noise (default)")
+    .option("--literal", "report every clause text change, including renumbering")
+    .option("--json")
+    .action(async (left: string, right: string, opts: { semantic?: boolean; literal?: boolean; json?: boolean }) => {
+      const diff = await semanticDiffFiles(left, right, !opts.literal);
+      io.stdout(opts.json ? `${JSON.stringify(diff, null, 2)}\n` : `${formatSemanticDiff(diff)}\n`);
+      void opts.semantic;
+    });
+
+  program
+    .command("merge")
+    .description("Three-way merge base/left/right into tracked changes")
+    .requiredOption("--base <file>")
+    .requiredOption("--left <file>")
+    .requiredOption("--right <file>")
+    .requiredOption("--out <file>")
+    .option("--left-author <name>", "author on left-side revisions", "Left")
+    .option("--right-author <name>", "author on right-side revisions", "Right")
+    .option("--conflicts <file>", "where to write conflicts.json", "conflicts.json")
+    .action(
+      async (opts: {
+        base: string;
+        left: string;
+        right: string;
+        out: string;
+        leftAuthor: string;
+        rightAuthor: string;
+        conflicts: string;
+      }) => {
+        const result = await mergeFiles({
+          basePath: opts.base,
+          leftPath: opts.left,
+          rightPath: opts.right,
+          outPath: opts.out,
+          conflictsPath: opts.conflicts,
+          leftAuthor: opts.leftAuthor,
+          rightAuthor: opts.rightAuthor,
+        });
+        io.stdout(`${result.conflicts.length} conflict(s) -> ${opts.out}\n`);
+        exitCode = conflictsExitCode(result);
+      },
+    );
+
+  program
+    .command("check")
+    .description("Lint a contract against a YAML playbook")
+    .requiredOption("--rules <file>")
+    .argument("<file>")
+    .option("--json")
+    .action(async (file: string, opts: { rules: string; json?: boolean }) => {
+      const violations = await lintFile(file, opts.rules);
+      io.stdout(opts.json ? `${JSON.stringify({ violations }, null, 2)}\n` : `${formatViolations(violations)}\n`);
+      if (violations.length > 0) exitCode = 1;
+    });
+
+  program
+    .command("mcp")
+    .description("Serve the contract tools over MCP stdio")
+    .action(async () => {
+      await serveStdio();
+    });
+
+  try {
+    await program.parseAsync(argv, { from: "user" });
+  } catch (error) {
+    if (error instanceof DocGitError) {
+      io.stderr(`${error.message}\n`);
+      return error.exitCode;
+    }
+    if (error instanceof CommanderError) {
+      if (error.code === "commander.helpDisplayed" || error.exitCode === 0) return 0;
+      io.stderr(`${error.message}\n`);
+      return 3;
+    }
+    throw error;
+  }
+  return exitCode;
+}
+
+const invokedDirectly = process.argv[1] ? pathToFileURL(process.argv[1]).href === import.meta.url : false;
+if (invokedDirectly) {
+  main(process.argv.slice(2)).then(
+    (code) => {
+      process.exitCode = code;
+    },
+    (error: unknown) => {
+      const message = error instanceof Error ? error.message : String(error);
+      process.stderr.write(`${message}\n`);
+      process.exitCode = 3;
+    },
+  );
+}

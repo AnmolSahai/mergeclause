@@ -1,0 +1,29 @@
+{
+  "name": "@redlinegit/core",
+  "version": "0.1.0",
+  "license": "AGPL-3.0-only",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "diff-match-patch": "1.0.5",
+    "fast-xml-parser": "^4.5.1",
+    "jszip": "^3.10.1",
+    "pdfjs-dist": "4.10.38",
+    "yaml": "^2.8.0",
+    "zod": "3.25.76"
+  }
+}

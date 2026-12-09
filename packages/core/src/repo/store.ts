@@ -1,0 +1,65 @@
+import { createHash } from "node:crypto";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import { STORE_DIR } from "../product.js";
+
+export function repoRoot(dir: string): string {
+  return join(dir, STORE_DIR);
+}
+
+export function stableStringify(value: unknown): string {
+  if (value === null || typeof value !== "object") return JSON.stringify(value) ?? "null";
+  if (Array.isArray(value)) return `[${value.map((item) => stableStringify(item)).join(",")}]`;
+  const record = value as Record<string, unknown>;
+  const keys = Object.keys(record).sort();
+  return `{${keys.map((key) => `${JSON.stringify(key)}:${stableStringify(record[key])}`).join(",")}}`;
+}
+
+export function hashJson(value: unknown): string {
+  return createHash("sha256").update(stableStringify(value)).digest("hex");
+}
+
+export async function writeObject(dir: string, body: unknown): Promise<string> {
+  const json = stableStringify(body);
+  const hash = createHash("sha256").update(json).digest("hex");
+  const folder = join(repoRoot(dir), "objects", hash.slice(0, 2));
+  await mkdir(folder, { recursive: true });
+  await writeFile(join(folder, hash.slice(2)), json, "utf8");
+  return hash;
+}
+
+export async function readObject<T>(dir: string, hash: string): Promise<T> {
+  const json = await readFile(join(repoRoot(dir), "objects", hash.slice(0, 2), hash.slice(2)), "utf8");
+  return JSON.parse(json) as T;
+}
+
+export async function readHead(dir: string): Promise<string | null> {
+  const headPath = join(repoRoot(dir), "HEAD");
+  let head: string;
+  try {
+    head = await readFile(headPath, "utf8");
+  } catch {
+    return null;
+  }
+  const trimmed = head.trim();
+  if (trimmed.startsWith("ref: ")) {
+    const ref = trimmed.slice("ref: ".length).trim();
+    try {
+      const target = (await readFile(join(repoRoot(dir), ref), "utf8")).trim();
+      return target.length > 0 ? target : null;
+    } catch {
+      return null;
+    }
+  }
+  return trimmed.length > 0 ? trimmed : null;
+}
+
+export async function writeHeadRef(dir: string, hash: string): Promise<void> {
+  const root = repoRoot(dir);
+  const head = await readFile(join(root, "HEAD"), "utf8");
+  const trimmed = head.trim();
+  const ref = trimmed.startsWith("ref: ") ? trimmed.slice("ref: ".length).trim() : "refs/heads/main";
+  const refPath = join(root, ref);
+  await mkdir(join(refPath, ".."), { recursive: true });
+  await writeFile(refPath, `${hash}\n`, "utf8");
+}
