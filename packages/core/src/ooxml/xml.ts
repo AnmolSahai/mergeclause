@@ -1,0 +1,94 @@
+import { XMLValidator } from "fast-xml-parser";
+import { DocGitError } from "../errors.js";
+
+const ILLEGAL_XML = /[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g;
+
+export function stripIllegalXmlChars(input: string): string {
+  return input.replace(ILLEGAL_XML, "");
+}
+
+export function escapeXml(input: string): string {
+  return stripIllegalXmlChars(input)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;");
+}
+
+export function escapeAttr(input: string): string {
+  return escapeXml(input).replace(/"/g, "&quot;");
+}
+
+export function decodeXml(input: string): string {
+  return input.replace(/&(#[0-9]+|#x[0-9a-fA-F]+|amp|lt|gt|quot|apos);/g, (entity) => {
+    switch (entity) {
+      case "&amp;":
+        return "&";
+      case "&lt;":
+        return "<";
+      case "&gt;":
+        return ">";
+      case "&quot;":
+        return "\"";
+      case "&apos;":
+        return "'";
+      default: {
+        if (entity.startsWith("&#x") || entity.startsWith("&#X")) {
+          return String.fromCodePoint(Number.parseInt(entity.slice(3, -1), 16));
+        }
+        if (entity.startsWith("&#")) {
+          return String.fromCodePoint(Number.parseInt(entity.slice(2, -1), 10));
+        }
+        return entity;
+      }
+    }
+  });
+}
+
+export function assertWellFormed(xml: string, label: string): void {
+  const result = XMLValidator.validate(xml);
+  if (result === true) return;
+  const message = result.err?.msg ?? "invalid XML";
+  const line = result.err?.line ?? "?";
+  throw new DocGitError(`${label} is not well-formed XML (${message} at line ${line})`, 3, "invalid");
+}
+
+export function wordDate(iso: string): string {
+  const parsed = Date.parse(iso);
+  const date = Number.isNaN(parsed) ? new Date() : new Date(parsed);
+  return date.toISOString().replace(/\.\d{3}Z$/, "Z");
+}
+
+export const CONTENT_TYPES = {
+  comments: "application/vnd.openxmlformats-officedocument.wordprocessingml.comments+xml",
+  commentsExtended: "application/vnd.openxmlformats-officedocument.wordprocessingml.commentsExtended+xml",
+  people: "application/vnd.openxmlformats-officedocument.wordprocessingml.people+xml",
+  numbering: "application/vnd.openxmlformats-officedocument.wordprocessingml.numbering+xml",
+} as const;
+
+export const REL_TYPES = {
+  comments: "http://schemas.openxmlformats.org/officeDocument/2006/relationships/comments",
+  commentsExtended: "http://schemas.microsoft.com/office/2011/relationships/commentsExtended",
+  people: "http://schemas.microsoft.com/office/2011/relationships/people",
+  numbering: "http://schemas.openxmlformats.org/officeDocument/2006/relationships/numbering",
+  styles: "http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles",
+} as const;
+
+export function ensureContentOverride(xml: string, partName: string, contentType: string): string {
+  if (xml.includes(`PartName="${partName}"`)) return xml;
+  const override = `<Override PartName="${partName}" ContentType="${contentType}"/>`;
+  if (!xml.includes("</Types>")) {
+    throw new DocGitError("[Content_Types].xml has no Types root", 3, "invalid");
+  }
+  return xml.replace("</Types>", `${override}</Types>`);
+}
+
+export function ensureRelationship(xml: string, type: string, target: string): string {
+  if (xml.includes(`Type="${type}"`)) return xml;
+  const ids = [...xml.matchAll(/Id="rId(\d+)"/g)].map((match) => Number(match[1]));
+  const next = Math.max(0, ...ids) + 1;
+  const rel = `<Relationship Id="rId${next}" Type="${type}" Target="${target}"/>`;
+  if (!xml.includes("</Relationships>")) {
+    throw new DocGitError("document relationships have no Relationships root", 3, "invalid");
+  }
+  return xml.replace("</Relationships>", `${rel}</Relationships>`);
+}

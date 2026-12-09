@@ -1,0 +1,329 @@
+import { copyFile, mkdtemp, readFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { beforeAll, describe, expect, it } from "vitest";
+import {
+  blameFile,
+  commitPaths,
+  extractParagraphPlainText,
+  initRepo,
+  lintFile,
+  loadPlaybook,
+  mergeDocuments,
+  mergeFiles,
+  parseDocx,
+  readLog,
+  parseDocxBuffer,
+  semanticDiffFiles,
+  sliceParagraphs,
+} from "@redlinegit/core";
+import { generateAll } from "./generate.ts";
+
+let root = "";
+
+beforeAll(async () => {
+  root = await mkdtemp(join(tmpdir(), "redlinegit-"));
+  await generateAll(root);
+});
+
+function caseDir(name: string): string {
+  return join(root, name);
+}
+
+describe("02 sneaky pdf return", () => {
+  it("reports the silent numeric and negation edits and ignores chrome", async () => {
+    const diff = await semanticDiffFiles(
+      join(caseDir("02-sneaky-pdf-return"), "msa.docx"),
+      join(caseDir("02-sneaky-pdf-return"), "return.pdf"),
+      true,
+    );
+    const liability = diff.changes.filter((change) => change.path === "3" || change.before.includes("aggregate liability") || change.after.includes("aggregate liability"));
+    expect(liability).toHaveLength(1);
+    expect(liability[0]?.tags).toEqual(expect.arrayContaining(["SILENT_EDIT", "NUMERIC_MUTATION", "NEGATION_FLIP"]));
+    expect(liability[0]?.tags).not.toContain("DEFINED_TERM_DRIFT");
+    const paths = diff.changes.map((change) => change.path);
+    expect(paths).not.toContain("1");
+    expect(paths).not.toContain("2");
+    expect(paths).not.toContain("4");
+    const blob = JSON.stringify(diff);
+    expect(blob).not.toContain("NORTHWIND");
+    expect(blob).not.toContain("Page 1");
+    expect(blob).not.toContain("\uFB01");
+    expect(blob).not.toContain("\u00AD");
+  });
+});
+
+describe("03 broken cross-refs and defined terms", () => {
+  it("flags drift and broken references without treating renumbering as a legal edit", async () => {
+    const diff = await semanticDiffFiles(
+      join(caseDir("03-broken-cross-refs"), "base.docx"),
+      join(caseDir("03-broken-cross-refs"), "renumbered.docx"),
+    );
+    const byPath = new Map(diff.changes.map((change) => [change.path, change]));
+    const definitions = diff.changes.find((change) => change.after.includes("Associated Entity"));
+    expect(definitions?.tags).toEqual(expect.arrayContaining(["DEFINED_TERM_DRIFT", "SILENT_EDIT"]));
+    const services = byPath.get("2.2");
+    expect(services?.tags).toContain("BROKEN_CROSS_REF");
+    expect(services?.tags).not.toContain("SILENT_EDIT");
+    const scope = byPath.get("3.1");
+    expect(scope?.tags).toContain("BROKEN_CROSS_REF");
+    expect(scope?.tags).not.toContain("SILENT_EDIT");
+    expect(diff.changes.some((change) => change.after === "The term is one year." || change.before.includes("The term is one year."))).toBe(false);
+    expect(diff.suppressed.some((item) => item.kind === "renumber")).toBe(true);
+    expect(diff.suppressed.some((item) => item.kind === "move")).toBe(true);
+    expect(diff.suppressed.some((item) => item.kind === "formatting")).toBe(true);
+    expect(diff.changes.some((change) => change.path === "p4" || change.before.includes("notices"))).toBe(false);
+  });
+});
+
+describe("01 parallel tax and privacy merge", () => {
+  it("applies both edits as tracked changes and leaves the other paragraphs byte-identical", async () => {
+    const dir = caseDir("01-parallel-tax-privacy");
+    const base = await parseDocx(join(dir, "base.docx"));
+    const left = await parseDocx(join(dir, "tax.docx"));
+    const right = await parseDocx(join(dir, "privacy.docx"));
+    const merged = await mergeDocuments({
+      base,
+      left,
+      right,
+      leftAuthor: "Tax Counsel",
+      rightAuthor: "Privacy Counsel",
+      date: "2026-01-15T00:00:00Z",
+    });
+    expect(merged.conflicts).toEqual([]);
+    expect(merged.revisionIdsMonotonic).toBe(true);
+    expect(new Set(merged.revisionIds).size).toBe(merged.revisionIds.length);
+    const out = await parseDocxBuffer(merged.docx);
+    const documentXml = (await out.file.text("word/document.xml")) ?? "";
+    expect(documentXml).toContain('w:author="Tax Counsel"');
+    expect(documentXml).toContain('w:author="Privacy Counsel"');
+    expect(documentXml).toContain("sales taxes");
+    expect(documentXml).toContain("CCPA");
+    for (const paraId of ["00000001", "00000002", "00000005", "00000006"]) {
+      expect(merged.untouchedParaIds).toContain(paraId);
+      expect(paragraphXml(out.ast, paraId)).toBe(paragraphXml(base.ast, paraId));
+    }
+    expect(extractParagraphPlainText(paragraphXml(out.ast, "00000003")).accepted).toContain("sales taxes");
+    expect(extractParagraphPlainText(paragraphXml(out.ast, "00000004")).accepted).toContain("CCPA");
+  });
+});
+
+describe("04 comments on both sides", () => {
+  it("keeps the base comment and remaps colliding side comments", async () => {
+    const dir = caseDir("04-comments-both-sides");
+    const base = await parseDocx(join(dir, "base.docx"));
+    const merged = await mergeDocuments({
+      base,
+      left: await parseDocx(join(dir, "left.docx")),
+      right: await parseDocx(join(dir, "right.docx")),
+      leftAuthor: "Tax Counsel",
+      rightAuthor: "Privacy Counsel",
+      date: "2026-01-15T00:00:00Z",
+    });
+    const out = await parseDocxBuffer(merged.docx);
+    const commentsXml = (await out.file.text("word/comments.xml")) ?? "";
+    const extended = (await out.file.text("word/commentsExtended.xml")) ?? "";
+    const people = (await out.file.text("word/people.xml")) ?? "";
+    const documentXml = (await out.file.text("word/document.xml")) ?? "";
+    expect(commentsXml).toContain("Delaware is locked.");
+    expect(commentsXml).toContain("Confirm tax gross-up.");
+    expect(commentsXml).toContain("Add SCC reference.");
+    expect(people).toContain("Base Counsel");
+    expect(people).toContain("Tax Counsel");
+    expect(people).toContain("Privacy Counsel");
+    expect(extended.match(/w15:commentEx/g)?.length).toBe(3);
+    assertCommentGraph(documentXml, commentsXml);
+    expect(paragraphXml(out.ast, "00000023")).toBe(paragraphXml(base.ast, "00000023"));
+    expect(paragraphXml(out.ast, "00000024")).toBe(paragraphXml(base.ast, "00000024"));
+    expect(documentXml).toContain("sales taxes");
+  });
+});
+
+describe("05 nested numbering and escaped text", () => {
+  it("preserves numbering and escapes markup while editing one clause from each side", async () => {
+    const dir = caseDir("05-nested-numbering");
+    const base = await parseDocx(join(dir, "base.docx"));
+    const merged = await mergeDocuments({
+      base,
+      left: await parseDocx(join(dir, "left.docx")),
+      right: await parseDocx(join(dir, "right.docx")),
+      leftAuthor: "Left Counsel",
+      rightAuthor: "Right Counsel",
+      date: "2026-01-15T00:00:00Z",
+    });
+    const out = await parseDocxBuffer(merged.docx);
+    expect(merged.conflicts).toEqual([]);
+    for (const paraId of ["00000061", "00000062", "00000063", "00000064"]) {
+      expect(paragraphXml(out.ast, paraId)).toBe(paragraphXml(base.ast, paraId));
+    }
+    const edited = paragraphXml(out.ast, "00000065");
+    expect(edited).toContain('w:ilvl w:val="3"');
+    expect(edited).toContain('w:numId w:val="1"');
+    expect(extractParagraphPlainText(edited).accepted).toContain("board control");
+    const escaped = paragraphXml(out.ast, "00000066");
+    expect(escaped).toContain("R&amp;D &lt;core&gt;");
+    expect(escaped).not.toContain("<core>");
+    expect(extractParagraphPlainText(escaped).accepted).toContain("R&D <core> professional services");
+    expect(out.ast.clauses.find((clause) => clause.paraId === "00000065")?.numbering?.label).toBe("1.1(a)(ii)");
+  });
+});
+
+describe("06 pre-existing tracked change", () => {
+  it("leaves the existing revision byte-identical and allocates later ids", async () => {
+    const dir = caseDir("06-preexisting-tracked-change");
+    const base = await parseDocx(join(dir, "base.docx"));
+    const merged = await mergeDocuments({
+      base,
+      left: await parseDocx(join(dir, "left.docx")),
+      right: await parseDocx(join(dir, "right.docx")),
+      leftAuthor: "Left",
+      rightAuthor: "Notice Counsel",
+      date: "2026-01-15T00:00:00Z",
+    });
+    const out = await parseDocxBuffer(merged.docx);
+    expect(paragraphXml(out.ast, "00000031")).toBe(paragraphXml(base.ast, "00000031"));
+    expect(merged.revisionIds).toEqual([1, 2, 3, 4]);
+    expect(merged.revisionIdsMonotonic).toBe(true);
+    const documentXml = (await out.file.text("word/document.xml")) ?? "";
+    expect(documentXml).toContain('w:author="Notice Counsel"');
+    expect(extractParagraphPlainText(paragraphXml(out.ast, "00000032")).accepted).toContain("10 days");
+  });
+});
+
+describe("07 overlapping edits", () => {
+  it("writes a margin comment and conflicts.json, then can take the left side", async () => {
+    const dir = caseDir("07-overlap-conflict");
+    const base = await parseDocx(join(dir, "base.docx"));
+    const left = await parseDocx(join(dir, "left.docx"));
+    const right = await parseDocx(join(dir, "right.docx"));
+    const merged = await mergeDocuments({
+      base,
+      left,
+      right,
+      leftAuthor: "Left Counsel",
+      rightAuthor: "Right Counsel",
+      date: "2026-01-15T00:00:00Z",
+    });
+    expect(merged.conflicts).toHaveLength(1);
+    expect(merged.conflicts[0]?.leftText).toContain("eighteen (18)");
+    expect(merged.conflicts[0]?.rightText).toContain("six (6)");
+    const out = await parseDocxBuffer(merged.docx);
+    const commentsXml = (await out.file.text("word/comments.xml")) ?? "";
+    expect(commentsXml).toContain("eighteen (18)");
+    expect(commentsXml).toContain("six (6)");
+    expect(extractParagraphPlainText(paragraphXml(out.ast, "00000072")).accepted).toContain("twelve (12)");
+    expect(paragraphXml(out.ast, "00000071")).toBe(paragraphXml(base.ast, "00000071"));
+    const resolved = await mergeDocuments({
+      base,
+      left,
+      right,
+      leftAuthor: "Left Counsel",
+      rightAuthor: "Right Counsel",
+      date: "2026-01-15T00:00:00Z",
+      resolutions: { "1": "left" },
+    });
+    expect(resolved.conflicts).toEqual([]);
+    const resolvedDoc = await parseDocxBuffer(resolved.docx);
+    expect(extractParagraphPlainText(paragraphXml(resolvedDoc.ast, "00000072")).accepted).toContain("eighteen (18)");
+  });
+});
+
+describe("playbook", () => {
+  it("passes a clean contract and reports deterministic violations", async () => {
+    const rules = join(new URL(".", import.meta.url).pathname, "playbook.yaml");
+    const clean = await lintFile(join(caseDir("08-playbook"), "clean.docx"), rules);
+    expect(clean).toEqual([]);
+    const violations = await lintFile(join(caseDir("08-playbook"), "violations.docx"), rules);
+    expect(violations.map((violation) => violation.ruleId)).toEqual([
+      "dangling-ref:9.9",
+      "governing-law",
+      "liability-months",
+      "undefined-term:Indemnified Party",
+    ]);
+    const playbook = await loadPlaybook(rules);
+    expect(playbook.version).toBe(1);
+  });
+});
+
+describe("repository", () => {
+  it("commits, logs, and blames clauses", async () => {
+    const repo = await mkdtemp(join(tmpdir(), "redlinegit-repo-"));
+    await initRepo(repo);
+    const baseFile = join(caseDir("01-parallel-tax-privacy"), "base.docx");
+    const taxFile = join(caseDir("01-parallel-tax-privacy"), "tax.docx");
+    await commitPaths(repo, {
+      message: "baseline",
+      author: "ada",
+      timestamp: "2026-01-15T00:00:00.000Z",
+      files: [await copyInto(repo, baseFile)],
+    });
+    const first = await readStored(repo, "contract.docx");
+    expect(first.byteLength).toBeGreaterThan(100);
+    await commitPaths(repo, {
+      message: "tax edit",
+      author: "ada",
+      timestamp: "2026-01-16T00:00:00.000Z",
+      files: [await copyInto(repo, taxFile)],
+    });
+    const log = await readLog(repo);
+    expect(log.map((entry) => entry.message)).toEqual(["tax edit", "baseline"]);
+    const blame = await blameFile(repo, "contract.docx");
+    const taxes = blame.find((entry) => entry.text.includes("sales taxes"));
+    const services = blame.find((entry) => entry.path === "1");
+    expect(taxes?.message).toBe("tax edit");
+    expect(services?.message).toBe("baseline");
+  });
+});
+
+describe("merge files writer", () => {
+  it("writes the docx and a conflicts file", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "redlinegit-out-"));
+    const result = await mergeFiles({
+      basePath: join(caseDir("07-overlap-conflict"), "base.docx"),
+      leftPath: join(caseDir("07-overlap-conflict"), "left.docx"),
+      rightPath: join(caseDir("07-overlap-conflict"), "right.docx"),
+      outPath: join(dir, "merged.docx"),
+      conflictsPath: join(dir, "conflicts.json"),
+      leftAuthor: "Left Counsel",
+      rightAuthor: "Right Counsel",
+      date: "2026-01-15T00:00:00Z",
+    });
+    expect(result.conflicts).toHaveLength(1);
+    const conflicts = JSON.parse(await readFile(join(dir, "conflicts.json"), "utf8")) as { conflicts: unknown[] };
+    expect(conflicts.conflicts).toHaveLength(1);
+    const bytes = await readFile(join(dir, "merged.docx"));
+    expect(bytes.subarray(0, 2).toString()).toBe("PK");
+  });
+});
+
+function paragraphXml(ast: { clauses: Array<{ paraId?: string; rawXml?: string }> }, paraId: string): string {
+  const clause = ast.clauses.find((item) => item.paraId === paraId);
+  if (!clause?.rawXml) throw new Error(`missing paragraph ${paraId}`);
+  return clause.rawXml;
+}
+
+function assertCommentGraph(documentXml: string, commentsXml: string): void {
+  const starts = attrIds(documentXml, "commentRangeStart");
+  const ends = attrIds(documentXml, "commentRangeEnd");
+  const refs = attrIds(documentXml, "commentReference");
+  const comments = attrIds(commentsXml, "comment");
+  expect(new Set(starts).size).toBe(starts.length);
+  expect(starts.sort()).toEqual([...ends].sort());
+  expect(starts.sort()).toEqual([...refs].sort());
+  expect(starts.sort()).toEqual([...comments].sort());
+  expect(sliceParagraphs(documentXml).length).toBeGreaterThan(0);
+}
+
+function attrIds(xml: string, tag: string): string[] {
+  return [...xml.matchAll(new RegExp(`<w:${tag}\\b[^>]*\\bw:id="([^"]+)"`, "g"))].map((match) => match[1] ?? "");
+}
+
+async function copyInto(repo: string, source: string): Promise<string> {
+  const target = join(repo, "contract.docx");
+  await copyFile(source, target);
+  return target;
+}
+
+async function readStored(repo: string, name: string): Promise<Uint8Array> {
+  return new Uint8Array(await readFile(join(repo, name)));
+}

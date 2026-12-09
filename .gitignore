@@ -1,0 +1,13 @@
+node_modules/
+dist/
+*.tsbuildinfo
+coverage/
+.DS_Store
+*.log
+torture-tests/out/
+torture-tests/fixtures/
+.docgit/
+lo-profile/
+.tools/
+tools/ooxml-validate/bin/
+tools/ooxml-validate/obj/

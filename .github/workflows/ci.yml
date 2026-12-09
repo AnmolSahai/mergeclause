@@ -1,0 +1,56 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.33.4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+
+      - name: Install LibreOffice
+        run: sudo apt-get update && sudo DEBIAN_FRONTEND=noninteractive apt-get install -y libreoffice-writer
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: License check
+        run: pnpm run license-check
+
+      - name: Typecheck
+        run: pnpm run typecheck
+
+      - name: Test
+        run: pnpm test
+
+      - name: Word compatibility proxy
+        run: pnpm run word-gate
+
+      - name: Benchmark case 02
+        run: pnpm run bench:02
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: merged-docx
+          path: |
+            torture-tests/out/merged/*.docx
+            torture-tests/out/merged/*.json
+            torture-tests/out/bench-02.json
+          if-no-files-found: warn
