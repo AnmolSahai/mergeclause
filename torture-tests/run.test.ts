@@ -1,4 +1,4 @@
-import { copyFile, mkdtemp, readFile } from "node:fs/promises";
+import { access, copyFile, mkdtemp, readFile, rename } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
@@ -16,13 +16,13 @@ import {
   parseDocxBuffer,
   semanticDiffFiles,
   sliceParagraphs,
-} from "@redlinegit/core";
+} from "mergeclause-core";
 import { generateAll } from "./generate.ts";
 
 let root = "";
 
 beforeAll(async () => {
-  root = await mkdtemp(join(tmpdir(), "redlinegit-"));
+  root = await mkdtemp(join(tmpdir(), "mergeclause-"));
   await generateAll(root);
 });
 
@@ -247,7 +247,7 @@ describe("playbook", () => {
 
 describe("repository", () => {
   it("commits, logs, and blames clauses", async () => {
-    const repo = await mkdtemp(join(tmpdir(), "redlinegit-repo-"));
+    const repo = await mkdtemp(join(tmpdir(), "mergeclause-repo-"));
     await initRepo(repo);
     const baseFile = join(caseDir("01-parallel-tax-privacy"), "base.docx");
     const taxFile = join(caseDir("01-parallel-tax-privacy"), "tax.docx");
@@ -272,12 +272,29 @@ describe("repository", () => {
     const services = blame.find((entry) => entry.path === "1");
     expect(taxes?.message).toBe("tax edit");
     expect(services?.message).toBe("baseline");
+    await expect(access(join(repo, ".mergeclause", "HEAD"))).resolves.toBeUndefined();
+  });
+
+  it("reads and writes a legacy .docgit store without creating .mergeclause", async () => {
+    const repo = await mkdtemp(join(tmpdir(), "mergeclause-legacy-"));
+    expect(await initRepo(repo)).toBe(".mergeclause");
+    await rename(join(repo, ".mergeclause"), join(repo, ".docgit"));
+    await commitPaths(repo, {
+      message: "legacy",
+      author: "ada",
+      timestamp: "2026-01-15T00:00:00.000Z",
+      files: [await copyInto(repo, join(caseDir("01-parallel-tax-privacy"), "base.docx"))],
+    });
+    const log = await readLog(repo);
+    expect(log.map((entry) => entry.message)).toEqual(["legacy"]);
+    await expect(access(join(repo, ".mergeclause"))).rejects.toThrow();
+    await expect(access(join(repo, ".docgit", "refs", "heads", "main"))).resolves.toBeUndefined();
   });
 });
 
 describe("merge files writer", () => {
   it("writes the docx and a conflicts file", async () => {
-    const dir = await mkdtemp(join(tmpdir(), "redlinegit-out-"));
+    const dir = await mkdtemp(join(tmpdir(), "mergeclause-out-"));
     const result = await mergeFiles({
       basePath: join(caseDir("07-overlap-conflict"), "base.docx"),
       leftPath: join(caseDir("07-overlap-conflict"), "left.docx"),

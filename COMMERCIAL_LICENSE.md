@@ -1,4 +1,4 @@
-# Commercial license
+# mergeclause commercial license
 
 Free for open-source projects and internal evaluation/POCs. Production use inside proprietary or closed-source products requires a commercial license ($499/month, 7-day free trial) at <pricing URL TBD>.
 

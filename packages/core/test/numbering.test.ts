@@ -54,11 +54,16 @@ describe("revision ids", () => {
 
 describe("product slug", () => {
   it("matches the package names", () => {
-    for (const name of ["core", "cli", "mcp"]) {
-      const pkg = JSON.parse(readFileSync(new URL(`../../${name}/package.json`, import.meta.url), "utf8")) as { name: string };
-      expect(pkg.name).toBe(`@${PRODUCT_SLUG}/${name}`);
+    const expected: Record<string, string> = {
+      core: "mergeclause-core",
+      cli: PRODUCT_SLUG,
+      mcp: "mergeclause-mcp",
+    };
+    for (const [folder, name] of Object.entries(expected)) {
+      const pkg = JSON.parse(readFileSync(new URL(`../../${folder}/package.json`, import.meta.url), "utf8")) as { name: string };
+      expect(pkg.name).toBe(name);
     }
-    const cli = JSON.parse(readFileSync(new URL("../../cli/package.json", import.meta.url), "utf8")) as { bin: { redlinegit: string } };
-    expect(cli.bin[PRODUCT_SLUG as "redlinegit"]).toBe("./dist/index.js");
+    const cli = JSON.parse(readFileSync(new URL("../../cli/package.json", import.meta.url), "utf8")) as { bin: Record<string, string> };
+    expect(cli.bin[PRODUCT_SLUG]).toBe("./dist/index.js");
   });
 });

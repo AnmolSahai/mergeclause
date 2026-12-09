@@ -4,7 +4,7 @@ import { alignClauses } from "../diff/align.js";
 import { diffText } from "../diff/token-diff.js";
 import type { Clause, CommentModel, ResolutionChoice } from "../ast/schema.js";
 import { canonicalCompareText } from "../ast/text.js";
-import { DocGitError } from "../errors.js";
+import { MergeclauseError } from "../errors.js";
 import { PRODUCT_TITLE } from "../product.js";
 import { parseDocx, type ParsedDocx } from "../parsers/docx-parser.js";
 import { DocxFile } from "../ooxml/docx-file.js";
@@ -186,7 +186,7 @@ export async function mergeDocuments(input: MergeInput): Promise<MergeResult> {
   }
 
   const documentXml = await input.base.file.text("word/document.xml");
-  if (!documentXml) throw new DocGitError("base docx is missing word/document.xml", 3, "invalid");
+  if (!documentXml) throw new MergeclauseError("base docx is missing word/document.xml", 3, "invalid");
   const rewritten = rewriteDocument(documentXml, pieces);
   const file = await DocxFile.fromBuffer(await input.base.file.toBuffer());
   file.setText("word/document.xml", rewritten.documentXml);
@@ -231,10 +231,10 @@ function mapSide(base: readonly Clause[], side: readonly Clause[]): SideView {
 
 function classifyRow(base: Clause, left: SideView, right: SideView): Row {
   if (!left.byBase.has(base.id) && !left.deleted.has(base.id)) {
-    throw new DocGitError(`failed to align base clause ${base.path} with the left document`, 3, "invalid");
+    throw new MergeclauseError(`failed to align base clause ${base.path} with the left document`, 3, "invalid");
   }
   if (!right.byBase.has(base.id) && !right.deleted.has(base.id)) {
-    throw new DocGitError(`failed to align base clause ${base.path} with the right document`, 3, "invalid");
+    throw new MergeclauseError(`failed to align base clause ${base.path} with the right document`, 3, "invalid");
   }
   const leftDeleted = left.deleted.has(base.id);
   const rightDeleted = right.deleted.has(base.id);
@@ -288,7 +288,7 @@ function applyResolutions(
         break;
       default: {
         const neverChoice: never = choice;
-        throw new DocGitError(`unknown resolution ${String(neverChoice)}`, 3, "usage");
+        throw new MergeclauseError(`unknown resolution ${String(neverChoice)}`, 3, "usage");
       }
     }
     delete row.conflictId;
@@ -308,7 +308,7 @@ function applyResolutions(
             return [];
           default: {
             const neverChoice: never = choice;
-            throw new DocGitError(`unknown resolution ${String(neverChoice)}`, 3, "usage");
+            throw new MergeclauseError(`unknown resolution ${String(neverChoice)}`, 3, "usage");
           }
         }
       }),
@@ -326,7 +326,7 @@ function renderRow(
   extraCommentIds: readonly string[],
 ): { xml: string; frozen: boolean } {
   const original = row.base.rawXml;
-  if (!original) throw new DocGitError(`base clause ${row.base.path} has no source XML`, 3, "invalid");
+  if (!original) throw new MergeclauseError(`base clause ${row.base.path} has no source XML`, 3, "invalid");
   if (row.status === "unchanged" && extraCommentIds.length === 0) return { xml: original, frozen: true };
   if (row.status === "unchanged" || row.status === "conflict") {
     return { xml: addCommentAnchors(original, extraCommentIds), frozen: false };
@@ -357,7 +357,7 @@ function chosenClause(row: Row, left: SideView, right: SideView): Clause | undef
       return row.base;
     default: {
       const neverStatus: never = row.status;
-      throw new DocGitError(`unknown row status ${String(neverStatus)}`, 3, "invalid");
+      throw new MergeclauseError(`unknown row status ${String(neverStatus)}`, 3, "invalid");
     }
   }
 }
@@ -480,7 +480,7 @@ function materializeConflicts(
 async function ensureCommentParts(file: DocxFile): Promise<void> {
   const contentTypes = await file.text("[Content_Types].xml");
   const rels = await file.text("word/_rels/document.xml.rels");
-  if (!contentTypes || !rels) throw new DocGitError("docx is missing package relationships", 3, "invalid");
+  if (!contentTypes || !rels) throw new MergeclauseError("docx is missing package relationships", 3, "invalid");
   let types = contentTypes;
   types = ensureContentOverride(types, "/word/comments.xml", CONTENT_TYPES.comments);
   types = ensureContentOverride(types, "/word/commentsExtended.xml", CONTENT_TYPES.commentsExtended);

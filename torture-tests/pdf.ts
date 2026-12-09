@@ -79,7 +79,7 @@ function cmapStream(): string {
     "12 dict begin",
     "begincmap",
     "/CIDSystemInfo << /Registry (Adobe) /Ordering (UCS) /Supplement 0 >> def",
-    "/CMapName /RedlineGit def",
+    "/CMapName /Mergeclause def",
     "/CMapType 2 def",
     "1 begincodespacerange",
     "<00> <FF>",

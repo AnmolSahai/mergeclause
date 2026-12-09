@@ -23,10 +23,10 @@ importers:
 
   packages/cli:
     dependencies:
-      '@redlinegit/core':
+      'mergeclause-core':
         specifier: workspace:*
         version: link:../core
-      '@redlinegit/mcp':
+      'mergeclause-mcp':
         specifier: workspace:*
         version: link:../mcp
       commander:
@@ -59,7 +59,7 @@ importers:
       '@modelcontextprotocol/sdk':
         specifier: 1.32.2
         version: 1.32.2(zod@3.25.76)
-      '@redlinegit/core':
+      'mergeclause-core':
         specifier: workspace:*
         version: link:../core
       zod:

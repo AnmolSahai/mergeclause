@@ -1,5 +1,5 @@
 import type { TextHunk } from "../diff/token-diff.js";
-import { DocGitError } from "../errors.js";
+import { MergeclauseError } from "../errors.js";
 import { commentEnds, commentStarts, spliceParagraphs, textRun } from "../ooxml/paragraphs.js";
 import { collectRevisionIds, stampRevisionIds } from "../ooxml/revision-ids.js";
 import { escapeAttr } from "../ooxml/xml.js";
@@ -26,7 +26,7 @@ export function revisionRuns(hunks: readonly TextHunk[], author: string, date: s
         break;
       default: {
         const neverOp: never = hunk.op;
-        throw new DocGitError(`unknown diff op ${neverOp}`, 3, "invalid");
+        throw new MergeclauseError(`unknown diff op ${neverOp}`, 3, "invalid");
       }
     }
   }
@@ -61,7 +61,7 @@ export function rewriteDocument(documentXml: string, pieces: readonly ParagraphP
   const rewritten = spliceParagraphs(documentXml, replacements, leading);
   const revisionIds = collectRevisionIds(rewritten);
   if (new Set(revisionIds).size !== revisionIds.length) {
-    throw new DocGitError("merge produced duplicate w:ins/w:del ids", 3, "invalid");
+    throw new MergeclauseError("merge produced duplicate w:ins/w:del ids", 3, "invalid");
   }
   return { documentXml: rewritten, revisionIds, monotonic: stamped.monotonic && isMonotonic(revisionIds) };
 }

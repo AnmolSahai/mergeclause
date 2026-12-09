@@ -10,8 +10,8 @@ export default defineConfig({
   },
   resolve: {
     alias: {
-      "@redlinegit/core": fileURLToPath(new URL("./packages/core/src/index.ts", import.meta.url)),
-      "@redlinegit/mcp": fileURLToPath(new URL("./packages/mcp/src/index.ts", import.meta.url)),
+      "mergeclause-core": fileURLToPath(new URL("./packages/core/src/index.ts", import.meta.url)),
+      "mergeclause-mcp": fileURLToPath(new URL("./packages/mcp/src/index.ts", import.meta.url)),
     },
   },
 });
