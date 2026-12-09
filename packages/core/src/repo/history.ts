@@ -4,7 +4,7 @@ import { alignClauses } from "../diff/align.js";
 import { stripRawXml, type DocumentAst } from "../ast/schema.js";
 import { canonicalCompareText } from "../ast/text.js";
 import { MergeclauseError } from "../errors.js";
-import { LEGACY_STORE_DIR, PRODUCT_SLUG, PRODUCT_VERSION, STORE_DIR } from "../product.js";
+import { PRODUCT_SLUG, PRODUCT_VERSION, STORE_DIR } from "../product.js";
 import { parseFile } from "../parsers/parse.js";
 import { readHead, readObject, repoRoot, writeHeadRef, writeObject } from "./store.js";
 
@@ -163,7 +163,7 @@ async function assertRepo(dir: string): Promise<void> {
     await readFile(join(await repoRoot(dir), "config.json"), "utf8");
   } catch {
     throw new MergeclauseError(
-      `not a ${STORE_DIR} repository (an existing ${LEGACY_STORE_DIR} store is still read; run init)`,
+      `not a ${STORE_DIR} repository (run init)`,
       3,
       "usage",
     );

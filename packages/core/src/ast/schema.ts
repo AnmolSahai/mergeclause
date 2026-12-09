@@ -75,8 +75,15 @@ export const CommentModelSchema = z.object({
   date: z.string().optional(),
   initials: z.string().optional(),
   text: z.string(),
-  /** paraId of the first paragraph inside the comment part. */
+  /**
+   * paraId of the comment's last paragraph. commentsExtended and commentsIds
+   * both point at this id.
+   */
   paraId: z.string().optional(),
+  /** Comment-body paragraph paraIds in order. The last entry is paraId. */
+  paragraphParaIds: z.array(z.string()).optional(),
+  /** Text of each comment-body paragraph, parallel to paragraphParaIds. */
+  paragraphTexts: z.array(z.string()).optional(),
   /** paraId of the document paragraph that anchors the comment. */
   anchorParaId: z.string().optional(),
 });

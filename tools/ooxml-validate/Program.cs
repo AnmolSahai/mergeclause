@@ -1,3 +1,4 @@
+using DocumentFormat.OpenXml;
 using DocumentFormat.OpenXml.Packaging;
 using DocumentFormat.OpenXml.Validation;
 
@@ -13,7 +14,8 @@ foreach (var path in args)
     try
     {
         using var doc = WordprocessingDocument.Open(path, false);
-        var validator = new OpenXmlValidator();
+        // Office2007 schema rejects w:tblLook attributes Word has written since Office 2010.
+        var validator = new OpenXmlValidator(FileFormatVersions.Microsoft365);
         var errors = validator.Validate(doc).ToList();
         if (errors.Count == 0)
         {

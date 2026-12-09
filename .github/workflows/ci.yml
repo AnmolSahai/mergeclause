@@ -45,6 +45,22 @@ jobs:
       - name: Benchmark case 02
         run: pnpm run bench:02
 
+      - name: Pack tarballs and run the CLI
+        run: |
+          set -euo pipefail
+          pnpm build
+          rm -rf /tmp/mergeclause-pack /tmp/mergeclause-install
+          mkdir -p /tmp/mergeclause-pack
+          pnpm --filter mergeclause-core pack --pack-destination /tmp/mergeclause-pack
+          pnpm --filter mergeclause-mcp pack --pack-destination /tmp/mergeclause-pack
+          pnpm --filter mergeclause pack --pack-destination /tmp/mergeclause-pack
+          node scripts/check-pack.mjs /tmp/mergeclause-pack
+          mkdir -p /tmp/mergeclause-install
+          cd /tmp/mergeclause-install
+          npm init -y
+          npm install --install-links /tmp/mergeclause-pack/mergeclause-core-0.1.0.tgz /tmp/mergeclause-pack/mergeclause-mcp-0.1.0.tgz /tmp/mergeclause-pack/mergeclause-0.1.0.tgz
+          npx mergeclause --help
+
       - uses: actions/upload-artifact@v4
         if: always()
         with:

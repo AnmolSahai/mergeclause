@@ -45,11 +45,12 @@ async function parseDocxFile(file: DocxFile): Promise<DocumentAst> {
   const slices = sliceParagraphs(documentXml);
   const accepted = slices.map((slice) => extractParagraphPlainText(slice.xml).accepted);
   const numbered = assignNumbering(accepted);
+  const seenIds = new Set<string>();
   const clauses: Clause[] = slices.map((slice, index) => {
     const extracted = extractParagraphPlainText(slice.xml);
     const numbering = numbered[index]?.numbering;
     const clause: Clause = {
-      id: slice.paraId ?? `p${index}`,
+      id: uniqueClauseId(slice.paraId, index, seenIds),
       path: numbering?.label ?? `p${index}`,
       index,
       prefixRaw: numbered[index]?.prefixRaw ?? "",
@@ -79,6 +80,22 @@ async function parseDocxFile(file: DocxFile): Promise<DocumentAst> {
   return { source: "docx", clauses, comments, people };
 }
 
+function uniqueClauseId(paraId: string | undefined, index: number, seen: Set<string>): string {
+  const base = paraId ?? `p${index}`;
+  if (!seen.has(base)) {
+    seen.add(base);
+    return base;
+  }
+  let n = 2;
+  let id = `${base}#${n}`;
+  while (seen.has(id)) {
+    n += 1;
+    id = `${base}#${n}`;
+  }
+  seen.add(id);
+  return id;
+}
+
 function parseComments(xml: string | undefined): CommentModel[] {
   if (!xml) return [];
   const parsed = xmlParser.parse(xml) as Record<string, unknown>;
@@ -87,9 +104,11 @@ function parseComments(xml: string | undefined): CommentModel[] {
   return comments.map((node) => {
     const record = asRecord(node) ?? {};
     const paragraphs = asArray(record["p"]);
-    const paraId = paragraphs
+    const paragraphParaIds = paragraphs
       .map((paragraph) => asRecord(paragraph)?.["@_paraId"])
-      .find((value): value is string => typeof value === "string");
+      .filter((value): value is string => typeof value === "string");
+    const paragraphTexts = paragraphs.map((paragraph) => collectText(paragraph));
+    const paraId = paragraphParaIds[paragraphParaIds.length - 1];
     const comment: CommentModel = {
       id: String(record["@_id"] ?? ""),
       author: String(record["@_author"] ?? ""),
@@ -99,6 +118,8 @@ function parseComments(xml: string | undefined): CommentModel[] {
     const initials = record["@_initials"];
     if (typeof date === "string") comment.date = date;
     if (typeof initials === "string") comment.initials = initials;
+    if (paragraphParaIds.length > 0) comment.paragraphParaIds = paragraphParaIds;
+    if (paragraphTexts.length > 0) comment.paragraphTexts = paragraphTexts;
     if (paraId) comment.paraId = paraId;
     return comment;
   });

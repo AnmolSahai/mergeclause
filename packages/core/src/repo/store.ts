@@ -1,12 +1,9 @@
 import { createHash } from "node:crypto";
-import { access, mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { LEGACY_STORE_DIR, STORE_DIR } from "../product.js";
+import { STORE_DIR } from "../product.js";
 
-/** Prefer `.mergeclause`. Fall back to an existing `.docgit` store. */
-export async function resolveStoreDirName(dir: string): Promise<string> {
-  if (await pathExists(join(dir, STORE_DIR))) return STORE_DIR;
-  if (await pathExists(join(dir, LEGACY_STORE_DIR))) return LEGACY_STORE_DIR;
+export async function resolveStoreDirName(_dir: string): Promise<string> {
   return STORE_DIR;
 }
 
@@ -70,13 +67,4 @@ export async function writeHeadRef(dir: string, hash: string): Promise<void> {
   const refPath = join(root, ref);
   await mkdir(join(refPath, ".."), { recursive: true });
   await writeFile(refPath, `${hash}\n`, "utf8");
-}
-
-async function pathExists(path: string): Promise<boolean> {
-  try {
-    await access(path);
-    return true;
-  } catch {
-    return false;
-  }
 }

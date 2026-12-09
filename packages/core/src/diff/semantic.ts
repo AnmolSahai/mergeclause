@@ -216,7 +216,7 @@ function brokenCrossRefs(left: DocumentAst, right: DocumentAst, alignments: read
       const rightOwner = rightLabels.get(ref.target);
       const leftOwner = leftLabels.get(ref.target);
       if (!rightOwner) {
-        pushNote(notes, clause.id, `${ref.raw} does not resolve`);
+        if (leftOwner) pushNote(notes, clause.id, `${ref.raw} does not resolve`);
         continue;
       }
       if (leftOwner) {

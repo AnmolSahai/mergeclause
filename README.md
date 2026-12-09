@@ -24,31 +24,22 @@ A TypeScript CLI, library, and MCP server for engineers at legal AI and CLM comp
 | Non-deterministic LLM checks | A YAML playbook. `check` exits 0 or 1, and the same file and rules produce the same violations. |
 | No clause lineage | `init`, `commit`, `log`, and `blame` record which commit introduced the current text of each clause. |
 
-## Quickstart
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/merge-dark.svg">
+  <img alt="Three-way merge diagram. Tax Counsel and Privacy Counsel each contribute a tracked change. The liability clause stays at twelve (12) months with one conflict comment. Exit 2." src="assets/merge-light.svg">
+</picture>
 
-Node.js 22 or newer, and pnpm 10.33.4 (`packageManager` in `package.json`). The package is not on npm yet. This is the path that works from a checkout.
+The figure is one measured merge, not case 01. It uses the case 01 tax and privacy sentences and, on the liability clause, the case 07 overlap (eighteen months versus six). That run printed `1 conflict(s)` and exited 2. Case 01 by itself is `0 conflict(s)`, exit 0.
 
-```bash
-git clone https://github.com/AnmolSahai/mergeclause.git
-cd mergeclause
-pnpm install
-pnpm build
-pnpm generate-fixtures
+Tax Counsel's tracked change deletes `taxes.` and inserts `taxes, except sales taxes which Customer shall pay.` Privacy Counsel inserts `the CCPA and `. Clause 5 is left as the base sentence. The comment author is `mergeclause`, and the comment text is:
+
+```text
+Conflict 1: both sides edited 5. Tax Counsel proposed: 5. Liability. Liability shall not exceed eighteen (18) months of fees. Privacy Counsel proposed: 5. Liability. Liability shall not exceed six (6) months of fees.
 ```
 
-`pnpm build` writes `packages/cli/dist/index.js`. `pnpm exec mergeclause` runs that file. `pnpm generate-fixtures` writes the synthetic contracts under `torture-tests/fixtures/` (gitignored).
+<img alt="LibreOffice rendering of the merged document. The tax sentence shows a deletion and an insertion. The privacy sentence shows an insertion of the CCPA and." src="assets/merged-tracked-changes.png">
 
-### Diff
-
-`diff` prints changes and exits 0. A playbook failure is exit 1. A merge with conflicts is exit 2. Usage errors exit 3.
-
-```bash
-pnpm exec mergeclause diff \
-  torture-tests/fixtures/02-sneaky-pdf-return/msa.docx \
-  torture-tests/fixtures/02-sneaky-pdf-return/return.pdf \
-  --semantic
-echo $?
-```
+LibreOffice 24.2.7 drew this body crop from the merged `.docx`. Struck text is the deletion. Underlined text is the insertion. Microsoft Word has not opened this file.
 
 ```text
 semantic diff  torture-tests/fixtures/02-sneaky-pdf-return/msa.docx  ->  torture-tests/fixtures/02-sneaky-pdf-return/return.pdf
@@ -62,9 +53,39 @@ semantic diff  torture-tests/fixtures/02-sneaky-pdf-return/msa.docx  ->  torture
 
 <img alt="Terminal output of mergeclause diff --semantic. One legal change: SILENT_EDIT, NUMERIC_MUTATION, NEGATION_FLIP. twelve (12) months becomes three (3) months, and not is removed. Engine median 5.414 ms." src="assets/terminal-diff.svg">
 
-The timing under the transcript is from this machine, Node v22.23.5. `pnpm run bench:02` measured the diff itself at a median of 5.414 ms over 5 samples. The `pnpm exec mergeclause` process, startup included, had a median of 570.9 ms over 7 samples.
+The timing under the transcript is from this machine, Node v22.23.5, on 2026-12-09. `pnpm run bench:02` measured the diff itself at a median of 5.414 ms over 5 samples. The `pnpm exec mergeclause` process, startup included, had a median of 570.9 ms over 7 samples.
 
-### Merge
+## Quickstart
+
+`diff` prints changes and exits 0. A playbook failure is exit 1. A merge with conflicts is exit 2. Usage errors exit 3.
+
+```bash
+npx mergeclause diff contract.docx return.pdf --semantic
+npx mergeclause merge --base base.docx --left left.docx --right right.docx --out merged.docx
+npx mergeclause check --rules playbook.yaml contract.docx
+```
+
+<details>
+<summary>Run from source</summary>
+
+Node.js 22 or newer, and pnpm 10.33.4 (`packageManager` in `package.json`).
+
+```bash
+git clone https://github.com/AnmolSahai/mergeclause.git
+cd mergeclause
+pnpm install
+pnpm build
+pnpm generate-fixtures
+```
+
+`pnpm build` writes `packages/cli/dist/index.js`. `pnpm exec mergeclause` runs that file. `pnpm generate-fixtures` writes the synthetic contracts under `torture-tests/fixtures/` (gitignored). Case 09 is already in the repository.
+
+```bash
+pnpm exec mergeclause diff \
+  torture-tests/fixtures/02-sneaky-pdf-return/msa.docx \
+  torture-tests/fixtures/02-sneaky-pdf-return/return.pdf \
+  --semantic
+```
 
 Case 01 applies both reviewer edits. Nothing overlaps, so the exit status is 0.
 
@@ -78,7 +99,6 @@ pnpm exec mergeclause merge \
   --conflicts torture-tests/out/01.conflicts.json \
   --left-author "Tax Counsel" \
   --right-author "Privacy Counsel"
-echo $?
 ```
 
 ```text
@@ -97,7 +117,6 @@ pnpm exec mergeclause merge \
   --conflicts torture-tests/out/07.conflicts.json \
   --left-author "Left Counsel" \
   --right-author "Right Counsel"
-echo $?
 ```
 
 ```text
@@ -105,13 +124,10 @@ echo $?
 2
 ```
 
-### Check
-
 ```bash
 pnpm exec mergeclause check \
   --rules torture-tests/playbook.yaml \
   torture-tests/fixtures/08-playbook/clean.docx
-echo $?
 ```
 
 ```text
@@ -123,7 +139,6 @@ playbook check passed
 pnpm exec mergeclause check \
   --rules torture-tests/playbook.yaml \
   torture-tests/fixtures/08-playbook/violations.docx
-echo $?
 ```
 
 ```text
@@ -133,8 +148,6 @@ liability-months  2  36 months exceeds cap 12
 undefined-term:Indemnified Party  4  undefined capitalized term "Indemnified Party"
 1
 ```
-
-### History
 
 The commit hash covers the timestamp, so a second run mints different hashes. This is one run on 2026-12-09. Blame attributes the sales-tax sentence to `tax edit` and the other clauses to `baseline`.
 
@@ -163,50 +176,26 @@ ec2f80a6133b 5 5. Liability. Liability shall not exceed twelve (12) months of fe
 ec2f80a6133b 6 6. Governing law. This agreement is governed by the State of Delaware.
 ```
 
-New repositories use `.mergeclause`. If a directory already has `.docgit` and no `.mergeclause`, commands keep using `.docgit`.
+From a checkout, the MCP server is `node packages/cli/dist/index.js mcp`.
 
-### After publish
-
-`mergeclause` is not on npm yet (`npm view mergeclause` returns 404). Once it is published, the same commands are:
-
-```bash
-npx mergeclause diff contract.docx return.pdf --semantic
-npx mergeclause merge --base base.docx --left left.docx --right right.docx --out merged.docx
-npx mergeclause check --rules playbook.yaml contract.docx
-```
-
-## What a merge writes
-
-The figure below is one measured merge, not case 01. It uses the case 01 tax and privacy sentences and, on the liability clause, the case 07 overlap (eighteen months versus six). That run printed `1 conflict(s)` and exited 2. Case 01 by itself is the quickstart merge above: `0 conflict(s)`, exit 0.
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="assets/merge-dark.svg">
-  <img alt="Three-way merge diagram. Tax Counsel and Privacy Counsel each contribute a tracked change. The liability clause stays at twelve (12) months with one conflict comment. Exit 2." src="assets/merge-light.svg">
-</picture>
-
-Tax Counsel's tracked change deletes `taxes.` and inserts `taxes, except sales taxes which Customer shall pay.` Privacy Counsel inserts `the CCPA and `. Clause 5 is left as the base sentence. The comment author is `mergeclause`, and the comment text is:
-
-```text
-Conflict 1: both sides edited 5. Tax Counsel proposed: 5. Liability. Liability shall not exceed eighteen (18) months of fees. Privacy Counsel proposed: 5. Liability. Liability shall not exceed six (6) months of fees.
-```
-
-<img alt="LibreOffice rendering of the merged document. The tax sentence shows a deletion and an insertion. The privacy sentence shows an insertion of the CCPA and." src="assets/merged-tracked-changes.png">
-
-LibreOffice 24.2.7 drew this from the merged `.docx`. Struck text is the deletion. Underlined text is the insertion. This crop is the document body. A LibreOffice export that also draws the conflict comment placed the note on top of the liability line and reported a bad annotation bounding box, so the comment is quoted above instead of shown here. Microsoft Word has not opened this file.
+</details>
 
 ## MCP
 
-After `pnpm build`, the same JSON works for Claude Code (`.mcp.json`) and Cursor (`.cursor/mcp.json`). The working directory is the repository root.
+The same JSON works for Claude Code (`.mcp.json`) and Cursor (`.cursor/mcp.json`).
 
 ```json
 {
-  "mcpServers": { "mergeclause": {
-    "command": "node",
-    "args": ["packages/cli/dist/index.js", "mcp"]
-} } }
+  "mcpServers": {
+    "mergeclause": {
+      "command": "npx",
+      "args": ["-y", "mergeclause", "mcp"]
+    }
+  }
+}
 ```
 
-The server name is `mergeclause`, version `0.1.0`. A stdio `initialize` against that command returned these five tools:
+The server name is `mergeclause`, version `0.1.0`. A stdio `initialize` against the built command returned these five tools:
 
 | Tool | What it does |
 | --- | --- |
@@ -214,13 +203,11 @@ The server name is `mergeclause`, version `0.1.0`. A stdio `initialize` against 
 | `doc_three_way_merge` | Three-way merge into native tracked changes. Overlaps become margin comments. |
 | `doc_resolve_conflict` | Re-run the merge with `left`, `right`, or `base` for conflict ids. |
 | `doc_lint_playbook` | Lint a contract against a YAML playbook. The JSON includes a status and an exit code. |
-| `doc_clause_blame` | Blame clauses in a `.mergeclause` repository. A lone `.docgit` store is still read. |
-
-After publish, the command can be `mergeclause` with args `["mcp"]`, once the bin is on `PATH`.
+| `doc_clause_blame` | Blame clauses in a `.mergeclause` repository. |
 
 ## Torture tests
 
-`torture-tests/generate.ts` builds every fixture. There are no client documents in this repository.
+`torture-tests/generate.ts` builds cases 01–08. Those fixtures are gitignored. Case 09 is a Word file committed under `torture-tests/09-real-world-msa/`.
 
 | Case | What a passing run proves |
 | --- | --- |
@@ -232,6 +219,7 @@ After publish, the command can be `mergeclause` with args `["mcp"]`, once the bi
 | `06-preexisting-tracked-change` | The paragraph that already had revision ids 1 and 2 stays byte-identical. The notice edit uses ids 3 and 4. |
 | `07-overlap-conflict` | Exit condition is a conflict. The base liability sentence stays. A margin comment quotes both proposals. Resolving id `1` to `left` applies the left text and clears the conflict. |
 | `08-playbook` | `clean.docx` has no violations. `violations.docx` reports the Delaware lock, the 36-month cap, `Indemnified Party`, and `Section 9.9`, in that order. |
+| `09-real-world-msa` | Common Paper Cloud Service Agreement cover page and standard terms (CC BY 4.0), saved by Microsoft Word. Tax Counsel and Privacy Counsel edits land inside the existing runs. The pilot length overlaps and becomes one conflict comment. `left.docx` and `right.docx` are read from disk and are not regenerated. |
 
 ```bash
 pnpm test
@@ -243,7 +231,7 @@ pnpm run bench:02
 
 ### Word compatibility
 
-CI does not run Microsoft Word. `pnpm run word-gate` validates each merged `.docx` with the Open XML SDK (`DocumentFormat.OpenXml` 3.2.0) and round-trips it through LibreOffice Writer headless. A green gate means the package validates and LibreOffice could reopen the redlines. It does not mean Word accepted the file, paginated it, or drew comment balloons the way the desktop app does. Real Microsoft Word verification is pending. CI uploads `torture-tests/out/merged/*.docx` for that check.
+CI does not run Microsoft Word. `pnpm run word-gate` validates each merged `.docx` with the Open XML SDK (`DocumentFormat.OpenXml` 3.2.0), round-trips it through LibreOffice Writer, and greps the LibreOffice PDF export log for an annotation bounding-box warning. A green gate means the package validates and LibreOffice could reopen the redlines. It does not mean Word accepted the file. Microsoft Word has not opened these files. CI uploads `torture-tests/out/merged/*.docx` for that check.
 
 ## Where mergeclause fits
 
@@ -260,9 +248,7 @@ mergeclause is the headless merge, diff, lint, and history step you call from CI
 
 ## License
 
-Open source under [AGPL-3.0](LICENSE). Free for open-source projects and for internal evaluation. Production use inside a proprietary or closed-source product needs a commercial license. The price and the grant are in [COMMERCIAL_LICENSE.md](COMMERCIAL_LICENSE.md). This repository does not take payment, and the commercial file has no checkout URL yet.
-
-Contributions require the [CLA](CLA.md). Dependencies stay permissive (MIT, Apache-2.0, BSD, ISC, and the zlib license on transitive `pako`). CI rejects copyleft dependencies.
+AGPL-3.0 for open source and evaluation; $499/mo flat commercial license for proprietary products (see [COMMERCIAL_LICENSE.md](COMMERCIAL_LICENSE.md)).
 
 ## Layout
 

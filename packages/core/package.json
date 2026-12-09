@@ -1,7 +1,9 @@
 {
   "name": "mergeclause-core",
   "version": "0.1.0",
+  "description": "DOCX and PDF parsing, semantic diff, playbook lint, and three-way OOXML merge.",
   "license": "AGPL-3.0-only",
+  "files": ["dist", "README.md", "LICENSE"],
   "type": "module",
   "engines": {
     "node": ">=22"
