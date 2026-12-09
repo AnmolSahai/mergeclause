@@ -187,10 +187,8 @@ The figure below is one measured merge, not case 01. It uses the case 01 tax and
 Tax Counsel's tracked change deletes `taxes.` and inserts `taxes, except sales taxes which Customer shall pay.` Privacy Counsel inserts `the CCPA and `. Clause 5 is left as the base sentence. The comment author is `mergeclause`, and the comment text is:
 
 ```text
-Conflict 1: both sides edited 5. Tax Counsel proposed: 5. Liability. Liability shall not exceed eighteen (18) months of fees.. Privacy Counsel proposed: 5. Liability. Liability shall not exceed six (6) months of fees..
+Conflict 1: both sides edited 5. Tax Counsel proposed: 5. Liability. Liability shall not exceed eighteen (18) months of fees. Privacy Counsel proposed: 5. Liability. Liability shall not exceed six (6) months of fees.
 ```
-
-The repeated period is what the writer emitted.
 
 <img alt="LibreOffice rendering of the merged document. The tax sentence shows a deletion and an insertion. The privacy sentence shows an insertion of the CCPA and." src="assets/merged-tracked-changes.png">
 

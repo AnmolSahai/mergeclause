@@ -423,7 +423,7 @@ function conflictDraft(
   };
 }
 
-function conflictText(input: {
+export function conflictText(input: {
   id: string;
   path: string;
   leftAuthor: string;
@@ -431,7 +431,22 @@ function conflictText(input: {
   leftText: string;
   rightText: string;
 }): string {
-  return `Conflict ${input.id}: both sides edited ${input.path}. ${input.leftAuthor} proposed: ${input.leftText || "(deletion)"}. ${input.rightAuthor} proposed: ${input.rightText || "(deletion)"}.`;
+  const left = proposalSentence(input.leftText);
+  const right = proposalSentence(input.rightText);
+  return `Conflict ${input.id}: both sides edited ${input.path}. ${input.leftAuthor} proposed: ${left} ${input.rightAuthor} proposed: ${right}`;
+}
+
+function proposalSentence(text: string): string {
+  const trimmed = text.trim();
+  if (trimmed.length === 0) return "(deletion).";
+  return ensureTerminalPunctuation(trimmed);
+}
+
+/** Add a period only when the proposal does not already end a sentence. */
+function ensureTerminalPunctuation(text: string): string {
+  const withoutClosers = text.replace(/["')\]]+$/u, "");
+  if (withoutClosers.endsWith("...") || /[.!?…]$/u.test(withoutClosers)) return text;
+  return `${text}.`;
 }
 
 function materializeConflicts(

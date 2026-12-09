@@ -211,6 +211,10 @@ describe("07 overlapping edits", () => {
     const commentsXml = (await out.file.text("word/comments.xml")) ?? "";
     expect(commentsXml).toContain("eighteen (18)");
     expect(commentsXml).toContain("six (6)");
+    expect(commentsXml).not.toContain("..");
+    expect(commentsXml).toContain(
+      "Left Counsel proposed: 2. Liability. Liability shall not exceed eighteen (18) months of fees. Right Counsel proposed: 2. Liability. Liability shall not exceed six (6) months of fees.",
+    );
     expect(extractParagraphPlainText(paragraphXml(out.ast, "00000072")).accepted).toContain("twelve (12)");
     expect(paragraphXml(out.ast, "00000071")).toBe(paragraphXml(base.ast, "00000071"));
     const resolved = await mergeDocuments({
