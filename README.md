@@ -223,7 +223,7 @@ The same JSON works for Claude Code (`.mcp.json`) and Cursor (`.cursor/mcp.json`
 }
 ```
 
-The server name is `mergeclause`, version `0.1.0`. A stdio `initialize` against the built command returned these five tools:
+The server name is `mergeclause`, version `0.1.0`. The stdio server exposes these tools:
 
 | Tool | What it does |
 | --- | --- |
@@ -232,6 +232,7 @@ The server name is `mergeclause`, version `0.1.0`. A stdio `initialize` against 
 | `doc_resolve_conflict` | Re-run the merge with `left`, `right`, or `base` for conflict ids. |
 | `doc_lint_playbook` | Lint a contract against a YAML playbook. The JSON includes a status and an exit code. |
 | `doc_clause_blame` | Blame clauses in a `.mergeclause` repository. |
+| `license_status` | Read the local commercial license. Offline and read-only. It does not phone home. |
 
 ## Torture tests
 
@@ -274,15 +275,33 @@ mergeclause is the headless merge, diff, lint, and history step you call from CI
 | History | `.mergeclause` commit, log, and blame | Document history in the editing session | Undo in the editing session | The comparison result | Change list for that comparison |
 | License | AGPL-3.0, plus a commercial license for proprietary products | AGPL-3.0, plus a commercial license for proprietary deployments | MIT | Commercial product | Commercial product |
 
+## Commercial license
+
+Open-source use under AGPLv3 is free. A commercial license is $499/month or $4,990/year. There is no free trial. The check never blocks or changes a command.
+
+The key is `MERGECLAUSE_LICENSE`, or `$XDG_CONFIG_HOME/mergeclause/license` (`~/.config/mergeclause/license` when `XDG_CONFIG_HOME` is unset).
+
+```bash
+mergeclause license
+mergeclause license verify --json
+mergeclause license --online
+```
+
+`mergeclause license` prints `Licensed to {company or email} · {plan} · valid until {date}`, `No commercial license found (open-source AGPLv3 use is free)`, `Invalid or expired license key`, or `license verification not configured`. Exit status is 0 when there is no key or the key is valid. Exit status is 1 only when this command is run and the key is invalid or expired. No other command reads the network. `--online` POSTs `{ "key" }` to `https://mergeclause.com/api/license/verify` and prints `active`, `past_due`, `canceled`, or `unknown`. A canceled key is `valid: false`. If that request fails, the offline result still prints.
+
+Library callers use `licenseStatus()` from `mergeclause-core`. The MCP tool `license_status` is the same check, offline and read-only.
+
+Paste the public JWK from `npm run keypair` in the landing repo into `LICENSE_PUBLIC_KEYS` in [`packages/core/src/license-keys.ts`](packages/core/src/license-keys.ts). Until that placeholder is replaced, a present key reports `license verification not configured`. Details are in [docs/commercial-license.md](docs/commercial-license.md).
+
 ## License
 
-AGPL-3.0 for open source and evaluation; $499/mo flat commercial license for proprietary products (see [COMMERCIAL_LICENSE.md](COMMERCIAL_LICENSE.md)).
+AGPL-3.0 for open source and evaluation. Proprietary products need a commercial license at $499/month or $4,990/year. There is no free trial. See [Commercial license](#commercial-license) and [COMMERCIAL_LICENSE.md](COMMERCIAL_LICENSE.md).
 
 ## Layout
 
 - `packages/core` (`mergeclause-core`) parses `.docx` and PDF, aligns clauses, tags the diff, lints the playbook, writes the three-way OOXML merge, and stores `.mergeclause`.
-- `packages/cli` (`mergeclause`) is `init`, `commit`, `log`, `blame`, `diff`, `merge`, `check`, and `mcp`.
-- `packages/mcp` (`mergeclause-mcp`) serves the five `doc_*` tools over stdio, or streamable HTTP with `mergeclause-mcp --http`.
+- `packages/cli` (`mergeclause`) is `init`, `commit`, `log`, `blame`, `diff`, `merge`, `check`, `license`, and `mcp`.
+- `packages/mcp` (`mergeclause-mcp`) serves the `doc_*` tools and read-only `license_status` over stdio, or streamable HTTP with `mergeclause-mcp --http`.
 - `deploy/cloudflare` is a stateless Worker: `POST /diff`, `POST /merge`, `POST /lint`, and `/mcp`.
 - `torture-tests` generates the fixtures and holds the end-to-end cases.
 - `tools/ooxml-validate` is the Open XML SDK checker used by `word-gate`.

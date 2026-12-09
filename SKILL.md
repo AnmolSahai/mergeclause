@@ -16,8 +16,9 @@ The command is `npx mergeclause`, or `pnpm exec mergeclause` after `pnpm build` 
 - A conflict id from `conflicts.json`: MCP `doc_resolve_conflict` with `choice` of `left`, `right`, or `base`
 - Playbook lint: `mergeclause check --rules playbook.yaml <file>`
 - Clause history inside a repository: `mergeclause blame <file>`
+- Commercial license status, which does not block the other commands: `mergeclause license`
 
-MCP tool names: `doc_semantic_diff`, `doc_three_way_merge`, `doc_resolve_conflict`, `doc_lint_playbook`, `doc_clause_blame`. The server name is `mergeclause`.
+MCP tool names: `doc_semantic_diff`, `doc_three_way_merge`, `doc_resolve_conflict`, `doc_lint_playbook`, `doc_clause_blame`, `license_status`. The server name is `mergeclause`. `license_status` is offline and read-only.
 
 ## How to read a semantic diff
 
@@ -31,7 +32,7 @@ Tags:
 
 Formatting, ligatures, soft hyphens, headers, footers, page numbers, and pure renumbering are suppressed. A stale cross-reference left behind by renumbering is still `BROKEN_CROSS_REF`.
 
-Exit codes: `0` pass, `1` playbook violation, `2` unresolved merge conflict.
+Exit codes: `0` pass, `1` playbook violation or an invalid `license` key, `2` unresolved merge conflict. `mergeclause license` with no key exits 0. Usage errors exit 3.
 
 ## Merge rules
 

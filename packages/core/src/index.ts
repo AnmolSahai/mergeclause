@@ -48,3 +48,22 @@ export { conflictsExitCode, mergeDocuments, mergeFiles, type MergeConflict, type
 export { auditCommentPackage, type CommentPackageParts } from "./merge/comments.js";
 export { rewriteParagraphText } from "./merge/run-edit.js";
 export { blameFile, commitPaths, formatBlame, formatLog, initRepo, readLog, type BlameEntry, type LogEntry } from "./repo/history.js";
+export {
+  DEFAULT_LICENSE_KEY_ID,
+  LICENSE_PUBLIC_KEY_PLACEHOLDER,
+  LICENSE_PUBLIC_KEYS,
+  type LicensePublicJwk,
+} from "./license-keys.js";
+export {
+  LICENSE_VERIFY_URL,
+  licenseFilePath,
+  licenseStatus,
+  signingKeyId,
+  type LicenseFailureReason,
+  type LicenseOnline,
+  type LicenseOnlineStatus,
+  type LicensePayload,
+  type LicenseState,
+  type LicenseStatus,
+  type LicenseStatusOptions,
+} from "./license.js";
