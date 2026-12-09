@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 760" role="img">
+  <title>Three-way merge</title>
+  <desc>Measured merge of the case 01 tax and privacy sentences plus an overlapping liability edit (eighteen versus six). stdout was "1 conflict(s)". Exit 2. Tax Counsel deleted "taxes." and inserted "taxes, except sales taxes which Customer shall pay." Privacy Counsel inserted "the CCPA and ". Clause 5 stayed "Liability shall not exceed twelve (12) months of fees." One comment by mergeclause.</desc>
+  <rect width="1200" height="760" fill="#F4F3EF"/>
+  <text x="48" y="48" fill="#161615" font-family="Inter, Helvetica, Arial, sans-serif" font-size="22" font-weight="600">Three-way merge</text>
+  <text x="48" y="76" fill="#5C5B56" font-family="Inter, Helvetica, Arial, sans-serif" font-size="14">One measured run. Two authors’ tracked changes, one conflict comment. Exit 2.</text>
+  
+  <rect x="48" y="108" width="352" height="236" rx="10" fill="#FFFFFF" stroke="#E3E1DB"/>
+  <text x="66" y="136" fill="#5C5B56" font-family="Inter, Helvetica, Arial, sans-serif" font-size="11" font-weight="600" letter-spacing="1.1">BASE</text>
+  <text x="66" y="162" fill="#161615" font-family="Inter, Helvetica, Arial, sans-serif" font-size="16" font-weight="600">base.docx</text>
+  <text x="66" y="196" fill="#161615" font-family="Inter, Helvetica, Arial, sans-serif" font-size="13">3. Taxes. Each party bears its own taxes.</text><text x="66" y="218" fill="#161615" font-family="Inter, Helvetica, Arial, sans-serif" font-size="13">4. Privacy. Provider shall comply</text><text x="66" y="240" fill="#161615" font-family="Inter, Helvetica, Arial, sans-serif" font-size="13">with applicable privacy laws.</text><text x="66" y="262" fill="#161615" font-family="Inter, Helvetica, Arial, sans-serif" font-size="13">5. Liability. Liability shall not</text><text x="66" y="284" fill="#161615" font-family="Inter, Helvetica, Arial, sans-serif" font-size="13">exceed twelve (12) months of fees.</text>
+
+  
+  <rect x="424" y="108" width="352" height="236" rx="10" fill="#FFFFFF" stroke="#E3E1DB"/>
+  <text x="442" y="136" fill="#5C5B56" font-family="Inter, Helvetica, Arial, sans-serif" font-size="11" font-weight="600" letter-spacing="1.1">LEFT  ·  TAX COUNSEL</text>
+  <text x="442" y="162" fill="#161615" font-family="Inter, Helvetica, Arial, sans-serif" font-size="16" font-weight="600">tax.docx</text>
+  <text x="442" y="196" fill="#161615" font-family="Inter, Helvetica, Arial, sans-serif" font-size="13">3. Taxes. Each party bears its own</text><text x="442" y="218" fill="#161615" font-family="Inter, Helvetica, Arial, sans-serif" font-size="13">taxes, except sales taxes which</text><text x="442" y="240" fill="#161615" font-family="Inter, Helvetica, Arial, sans-serif" font-size="13">Customer shall pay.</text><text x="442" y="262" fill="#161615" font-family="Inter, Helvetica, Arial, sans-serif" font-size="13">5. Liability. Liability shall not</text><text x="442" y="284" fill="#161615" font-family="Inter, Helvetica, Arial, sans-serif" font-size="13">exceed eighteen (18) months of fees.</text>
+
+  
+  <rect x="800" y="108" width="352" height="236" rx="10" fill="#FFFFFF" stroke="#E3E1DB"/>
+  <text x="818" y="136" fill="#5C5B56" font-family="Inter, Helvetica, Arial, sans-serif" font-size="11" font-weight="600" letter-spacing="1.1">RIGHT  ·  PRIVACY COUNSEL</text>
+  <text x="818" y="162" fill="#161615" font-family="Inter, Helvetica, Arial, sans-serif" font-size="16" font-weight="600">privacy.docx</text>
+  <text x="818" y="196" fill="#161615" font-family="Inter, Helvetica, Arial, sans-serif" font-size="13">4. Privacy. Provider shall comply</text><text x="818" y="218" fill="#161615" font-family="Inter, Helvetica, Arial, sans-serif" font-size="13">with the CCPA and applicable</text><text x="818" y="240" fill="#161615" font-family="Inter, Helvetica, Arial, sans-serif" font-size="13">privacy laws.</text><text x="818" y="262" fill="#161615" font-family="Inter, Helvetica, Arial, sans-serif" font-size="13">5. Liability. Liability shall not</text><text x="818" y="284" fill="#161615" font-family="Inter, Helvetica, Arial, sans-serif" font-size="13">exceed six (6) months of fees.</text>
+
+  <g fill="none" stroke="#E3E1DB" stroke-width="1.25">
+    <path d="M224 344 V380 H600"/>
+    <path d="M600 344 V392"/>
+    <path d="M976 344 V380 H600"/>
+  </g>
+  <circle cx="600" cy="392" r="3.5" fill="#0E6B56"/>
+  <rect x="48" y="408" width="1104" height="312" rx="10" fill="#FFFFFF" stroke="#E3E1DB"/>
+  <text x="70" y="442" fill="#5C5B56" font-family="Inter, Helvetica, Arial, sans-serif" font-size="11" font-weight="600" letter-spacing="1.1">MERGED.DOCX</text>
+  <text x="70" y="478" fill="#0E6B56" font-family="Inter, Helvetica, Arial, sans-serif" font-size="14" font-weight="600">Tax Counsel</text>
+  <text x="70" y="504" fill="#9F2D2D" font-family="JetBrains Mono, ui-monospace, monospace" font-size="13">w:del  "taxes."</text>
+  <text x="70" y="526" fill="#0E6B56" font-family="JetBrains Mono, ui-monospace, monospace" font-size="13">w:ins  "taxes, except sales taxes which Customer shall pay."</text>
+  <text x="70" y="564" fill="#0E6B56" font-family="Inter, Helvetica, Arial, sans-serif" font-size="14" font-weight="600">Privacy Counsel</text>
+  <text x="70" y="590" fill="#0E6B56" font-family="JetBrains Mono, ui-monospace, monospace" font-size="13">w:ins  "the CCPA and "</text>
+  <text x="70" y="628" fill="#161615" font-family="Inter, Helvetica, Arial, sans-serif" font-size="14" font-weight="600">Clause 5 kept</text>
+  <text x="70" y="652" fill="#5C5B56" font-family="Inter, Helvetica, Arial, sans-serif" font-size="13">Liability shall not exceed twelve (12) months of fees.</text>
+  <text x="70" y="688" fill="#5C5B56" font-family="JetBrains Mono, ui-monospace, monospace" font-size="13">stdout  1 conflict(s)      exit 2</text>
+  <line x1="760" y1="428" x2="760" y2="696" stroke="#E3E1DB"/>
+  <text x="784" y="478" fill="#8A5A12" font-family="Inter, Helvetica, Arial, sans-serif" font-size="14" font-weight="600">1 comment  ·  mergeclause</text>
+  <g font-family="Inter, Helvetica, Arial, sans-serif" font-size="13" fill="#161615">
+    <text x="784" y="510">Conflict 1: both sides edited 5. Tax Counsel</text>
+    <text x="784" y="532">proposed: 5. Liability. Liability shall not</text>
+    <text x="784" y="554">exceed eighteen (18) months of fees..</text>
+    <text x="784" y="576">Privacy Counsel proposed: 5. Liability.</text>
+    <text x="784" y="598">Liability shall not exceed six (6) months</text>
+    <text x="784" y="620">of fees..</text>
+  </g>
+</svg>

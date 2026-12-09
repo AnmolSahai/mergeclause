@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1180 400" role="img">
+  <title>mergeclause diff --semantic on torture-tests/02-sneaky-pdf-return</title>
+  <desc>bench:02 samplesMs=[14.706771000000003, 5.780391000000009, 4.461996999999997, 5.4143459999999095, 3.6579869999999346] medianMs=5.4143459999999095. pnpm exec mergeclause process samplesMs=[562.2864760000539, 586.1639400000058, 563.6342989998866, 605.5374360000769, 559.8227809998662, 588.7174080000932, 570.8700539998972] medianMs=570.8700539998972. node v22.23.5. Display rounds the medians to 5.414 ms and 570.9 ms.</desc>
+  <rect width="1180" height="400" rx="14" fill="#141513"/>
+  <rect x="0" y="0" width="1180" height="40" rx="14" fill="#1C1D1B"/>
+  <rect x="0" y="20" width="1180" height="20" fill="#1C1D1B"/>
+  <circle cx="22" cy="20" r="5" fill="#3A3B38"/>
+  <circle cx="40" cy="20" r="5" fill="#3A3B38"/>
+  <circle cx="58" cy="20" r="5" fill="#3A3B38"/>
+  <text x="590" y="25" text-anchor="middle" fill="#8E8E86" font-family="Inter, Helvetica, Arial, sans-serif" font-size="12">mergeclause diff --semantic</text>
+  <g font-family="JetBrains Mono, Cascadia Mono, ui-monospace, monospace" font-size="13">
+    <text x="24" y="72" fill="#8E8E86">$ pnpm exec mergeclause diff \</text>
+    <text x="24" y="94" fill="#E8E6DF">    torture-tests/fixtures/02-sneaky-pdf-return/msa.docx \</text>
+    <text x="24" y="116" fill="#E8E6DF">    torture-tests/fixtures/02-sneaky-pdf-return/return.pdf --semantic</text>
+    <text x="24" y="154" fill="#B7B6AE">semantic diff  torture-tests/fixtures/02-sneaky-pdf-return/msa.docx  -&gt;  torture-tests/fixtures/02-sneaky-pdf-return/return.pdf</text>
+    <text x="24" y="176" fill="#B7B6AE">1 legal change(s), 0 suppressed</text>
+    <text x="24" y="214" fill="#E8E6DF">3  [<tspan fill="#E2C48A">SILENT_EDIT</tspan>, <tspan fill="#F0B27A">NUMERIC_MUTATION</tspan>, <tspan fill="#F0A9A4">NEGATION_FLIP</tspan>]</text>
+    <text x="24" y="242" fill="#E7BDB8">  - 3. Liability. The total aggregate liability of Provider shall <tspan fill="#FFD0C8" text-decoration="line-through">not</tspan> exceed the fees paid in the <tspan fill="#FFD0C8">twelve (12)</tspan> months preceding the claim.</text>
+    <text x="24" y="266" fill="#B7E6CF">  + 3. Liability. The total aggregate liability of Provider shall exceed the fees paid in the <tspan fill="#E9FFF4">three (3)</tspan> months preceding the claim.</text>
+    <text x="24" y="314" fill="#8E8E86">exit 0</text>
+    <text x="24" y="342" fill="#8E8E86">engine median 5.414 ms    bench:02, 5 samples, node v22.23.5</text>
+    <text x="24" y="364" fill="#8E8E86">process median 570.9 ms   pnpm exec mergeclause, 7 samples, includes startup</text>
+  </g>
+</svg>

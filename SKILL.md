@@ -7,7 +7,7 @@ description: Headless git-style diff, merge, lint, and blame for Word and PDF co
 
 mergeclause is a local TypeScript CLI and MCP server. It does not open a browser editor and it does not call a model. Contracts stay on disk.
 
-The command is `mergeclause` after `pnpm build`, or `pnpm mergeclause -- <args>` from a checkout. New repositories use `.mergeclause`. An existing `.docgit` store is kept when `.mergeclause` is absent.
+The command is `pnpm exec mergeclause` after `pnpm build`. New repositories use `.mergeclause`. An existing `.docgit` store is kept when `.mergeclause` is absent.
 
 ## When to use which tool
 

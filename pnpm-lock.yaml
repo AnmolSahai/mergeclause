@@ -11,6 +11,9 @@ importers:
       '@types/node':
         specifier: ^22.15.3
         version: 22.20.7
+      mergeclause:
+        specifier: workspace:*
+        version: link:packages/cli
       tsx:
         specifier: ^4.20.3
         version: 4.23.15
@@ -23,15 +26,15 @@ importers:
 
   packages/cli:
     dependencies:
-      'mergeclause-core':
-        specifier: workspace:*
-        version: link:../core
-      'mergeclause-mcp':
-        specifier: workspace:*
-        version: link:../mcp
       commander:
         specifier: ^12.1.0
         version: 12.1.0
+      mergeclause-core:
+        specifier: workspace:*
+        version: link:../core
+      mergeclause-mcp:
+        specifier: workspace:*
+        version: link:../mcp
 
   packages/core:
     dependencies:
@@ -59,7 +62,7 @@ importers:
       '@modelcontextprotocol/sdk':
         specifier: 1.32.2
         version: 1.32.2(zod@3.25.76)
-      'mergeclause-core':
+      mergeclause-core:
         specifier: workspace:*
         version: link:../core
       zod:
