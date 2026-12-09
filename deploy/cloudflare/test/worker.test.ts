@@ -1,0 +1,164 @@
+import { env } from "cloudflare:workers";
+import { createExecutionContext, waitOnExecutionContext } from "cloudflare:test";
+import { describe, expect, it } from "vitest";
+import worker from "../src/index.js";
+import oracle from "./oracle/cases.json";
+
+const IncomingRequest = Request<unknown, IncomingRequestCfProperties>;
+
+function bytesFromBase64(value: string): Uint8Array {
+  const binary = atob(value);
+  const bytes = new Uint8Array(binary.length);
+  for (let index = 0; index < binary.length; index += 1) bytes[index] = binary.charCodeAt(index);
+  return bytes;
+}
+
+function namedFile(name: string, encoded: string): File {
+  return new File([bytesFromBase64(encoded)], name);
+}
+
+async function call(path: string, init?: RequestInit): Promise<Response> {
+  const headers = new Headers(init?.headers);
+  if (path !== "/health" && !headers.has("authorization")) headers.set("authorization", "Bearer test-token");
+  const ctx = createExecutionContext();
+  const request = new IncomingRequest(`https://mergeclause.example${path}`, {
+    method: init?.method ?? "GET",
+    headers,
+    body: init?.body,
+  });
+  const response = await worker.fetch(request, env, ctx);
+  await waitOnExecutionContext(ctx);
+  return response;
+}
+
+describe("worker", () => {
+  it("answers health without a token and rejects a bad token", async () => {
+    const health = await call("/health");
+    expect(health.status).toBe(200);
+    expect(await health.json()).toEqual({ ok: true });
+    const form = new FormData();
+    form.set("left", namedFile(oracle.case02.leftName, oracle.case02.leftBase64));
+    form.set("right", namedFile(oracle.case02.rightName, oracle.case02.rightBase64));
+    const denied = await call("/diff", {
+      method: "POST",
+      body: form,
+      headers: { authorization: "Bearer wrong" },
+    });
+    expect(denied.status).toBe(401);
+  });
+
+  it("diffs case 02 with the same text as Node", async () => {
+    const form = new FormData();
+    form.set("left", namedFile(oracle.case02.leftName, oracle.case02.leftBase64));
+    form.set("right", namedFile(oracle.case02.rightName, oracle.case02.rightBase64));
+    const response = await call("/diff", { method: "POST", body: form });
+    expect(response.status).toBe(200);
+    const body = (await response.json()) as { text: string };
+    expect(body.text).toBe(oracle.case02.text);
+    expect(body.text).toContain("NEGATION_FLIP");
+    expect(body.text).toContain("NUMERIC_MUTATION");
+  });
+
+  it("diffs and merges case 09 with the same output as Node", async () => {
+    const diffForm = new FormData();
+    diffForm.set("left", namedFile(oracle.case09Diff.leftName, oracle.case09Diff.leftBase64));
+    diffForm.set("right", namedFile(oracle.case09Diff.rightName, oracle.case09Diff.rightBase64));
+    const diffResponse = await call("/diff", { method: "POST", body: diffForm });
+    expect(diffResponse.status).toBe(200);
+    const diffBody = (await diffResponse.json()) as { text: string };
+    expect(diffBody.text).toBe(oracle.case09Diff.text);
+
+    const mergeForm = new FormData();
+    mergeForm.set("base", namedFile(oracle.case09Merge.baseName, oracle.case09Merge.baseBase64));
+    mergeForm.set("left", namedFile(oracle.case09Merge.leftName, oracle.case09Merge.leftBase64));
+    mergeForm.set("right", namedFile(oracle.case09Merge.rightName, oracle.case09Merge.rightBase64));
+    mergeForm.set("leftAuthor", oracle.case09Merge.leftAuthor);
+    mergeForm.set("rightAuthor", oracle.case09Merge.rightAuthor);
+    mergeForm.set("date", oracle.case09Merge.date);
+    const mergeResponse = await call("/merge", { method: "POST", body: mergeForm });
+    expect(mergeResponse.status).toBe(200);
+    const mergeBody = (await mergeResponse.json()) as { docxBase64: string; conflicts: unknown };
+    expect(mergeBody.docxBase64).toBe(oracle.case09Merge.docxBase64);
+    expect(mergeBody.conflicts).toEqual(oracle.case09Merge.conflicts);
+    expect(mergeBody.conflicts).toHaveLength(1);
+  });
+
+  it("lints a playbook from yaml text with the same violations as Node", async () => {
+    const form = new FormData();
+    form.set("file", namedFile(oracle.lint.name, oracle.lint.docBase64));
+    form.set("rules", oracle.lint.rules);
+    const response = await call("/lint", { method: "POST", body: form });
+    expect(response.status).toBe(200);
+    const body = (await response.json()) as { text: string; violations: unknown; exitCode: number };
+    expect(body.text).toBe(oracle.lint.text);
+    expect(body.violations).toEqual(oracle.lint.violations);
+    expect(body.exitCode).toBe(1);
+  });
+
+  it("serves stateless MCP tool calls from base64 bytes", async () => {
+    const headers = {
+      accept: "application/json, text/event-stream",
+      "content-type": "application/json",
+    };
+    const first = await call("/mcp", {
+      method: "POST",
+      headers,
+      body: JSON.stringify({
+        jsonrpc: "2.0",
+        id: 1,
+        method: "initialize",
+        params: {
+          protocolVersion: "2025-11-25",
+          capabilities: {},
+          clientInfo: { name: "vitest", version: "0.0.0" },
+        },
+      }),
+    });
+    expect(first.status).toBe(200);
+    const second = await call("/mcp", {
+      method: "POST",
+      headers,
+      body: JSON.stringify({
+        jsonrpc: "2.0",
+        id: 2,
+        method: "initialize",
+        params: {
+          protocolVersion: "2025-11-25",
+          capabilities: {},
+          clientInfo: { name: "vitest-2", version: "0.0.0" },
+        },
+      }),
+    });
+    expect(second.status).toBe(200);
+    const listed = await call("/mcp", {
+      method: "POST",
+      headers: { ...headers, "mcp-protocol-version": "2025-11-25" },
+      body: JSON.stringify({ jsonrpc: "2.0", id: 3, method: "tools/list" }),
+    });
+    expect(listed.status).toBe(200);
+    const listedBody = (await listed.json()) as { result: { tools: Array<{ name: string }> } };
+    const names = listedBody.result.tools.map((tool) => tool.name).sort();
+    expect(names).toEqual(["doc_lint_playbook", "doc_resolve_conflict", "doc_semantic_diff", "doc_three_way_merge"]);
+    const called = await call("/mcp", {
+      method: "POST",
+      headers: { ...headers, "mcp-protocol-version": "2025-11-25" },
+      body: JSON.stringify({
+        jsonrpc: "2.0",
+        id: 4,
+        method: "tools/call",
+        params: {
+          name: "doc_semantic_diff",
+          arguments: {
+            leftBase64: oracle.case02.leftBase64,
+            leftName: oracle.case02.leftName,
+            rightBase64: oracle.case02.rightBase64,
+            rightName: oracle.case02.rightName,
+          },
+        },
+      }),
+    });
+    expect(called.status).toBe(200);
+    const calledBody = (await called.json()) as { result: { content: Array<{ text: string }> } };
+    expect(calledBody.result.content[0]?.text).toContain(oracle.case02.text.trim());
+  });
+});

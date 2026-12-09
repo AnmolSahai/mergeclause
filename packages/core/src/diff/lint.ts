@@ -71,13 +71,24 @@ export interface LintViolation {
   message: string;
 }
 
-export async function loadPlaybook(path: string): Promise<Playbook> {
-  const raw = await readFile(path, "utf8");
-  const parsed = PlaybookSchema.safeParse(parseYaml(raw));
+export function parsePlaybook(raw: string): Playbook {
+  let parsedYaml: unknown;
+  try {
+    parsedYaml = parseYaml(raw);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    throw new MergeclauseError(message, 3, "usage");
+  }
+  const parsed = PlaybookSchema.safeParse(parsedYaml);
   if (!parsed.success) {
     throw new MergeclauseError(parsed.error.issues.map((issue) => `${issue.path.join(".")}: ${issue.message}`).join("; "), 3, "usage");
   }
   return parsed.data;
+}
+
+export async function loadPlaybook(path: string): Promise<Playbook> {
+  const raw = await readFile(path, "utf8");
+  return parsePlaybook(raw);
 }
 
 export async function lintFile(docPath: string, rulesPath: string): Promise<LintViolation[]> {

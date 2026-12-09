@@ -20,7 +20,7 @@ import {
   readLog,
   semanticDiffFiles,
 } from "mergeclause-core";
-import { serveStdio } from "mergeclause-mcp";
+import { serveHttp, serveStdio } from "mergeclause-mcp";
 
 export interface Io {
   stdout: (chunk: string) => void;
@@ -142,9 +142,25 @@ export async function main(argv: string[], io: Io = defaultIo): Promise<number> 
 
   program
     .command("mcp")
-    .description("Serve the contract tools over MCP stdio")
-    .action(async () => {
-      await serveStdio();
+    .description("Serve the contract tools over MCP stdio, or streamable HTTP with --http")
+    .option("--http", "serve streamable HTTP instead of stdio")
+    .option("--port <port>", "HTTP port", process.env.PORT ?? "8787")
+    .option("--host <host>", "HTTP host", process.env.HOST ?? "0.0.0.0")
+    .action(async (opts: { http?: boolean; port: string; host: string }) => {
+      if (!opts.http) {
+        await serveStdio();
+        return;
+      }
+      const port = Number(opts.port);
+      if (!Number.isInteger(port) || port < 0 || port > 65535) {
+        throw new MergeclauseError(`invalid port ${opts.port}`, 3, "usage");
+      }
+      const token = process.env.MERGECLAUSE_MCP_TOKEN;
+      await serveHttp({
+        host: opts.host,
+        port,
+        token: token && token.length > 0 ? token : undefined,
+      });
     });
 
   try {

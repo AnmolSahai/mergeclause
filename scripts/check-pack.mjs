@@ -41,6 +41,11 @@ for (const name of tarballs) {
     const bin = execFileSync("tar", ["-xOf", join(dir, name), "package/dist/index.js"], { encoding: "utf8" });
     if (!bin.startsWith("#!/usr/bin/env node")) throw new Error("dist/index.js is missing the node shebang");
   }
+  if (name.startsWith("mergeclause-mcp-")) {
+    if (manifest.bin?.["mergeclause-mcp"] !== "./dist/bin.js") throw new Error("mcp bin is not ./dist/bin.js");
+    const bin = execFileSync("tar", ["-xOf", join(dir, name), "package/dist/bin.js"], { encoding: "utf8" });
+    if (!bin.startsWith("#!/usr/bin/env node")) throw new Error("dist/bin.js is missing the node shebang");
+  }
 }
 
 process.stdout.write("pack contents ok\n");

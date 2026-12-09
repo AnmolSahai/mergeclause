@@ -10,7 +10,17 @@ const ALLOWED = new Set([
   "0BSD",
   // Permissive zlib license. pdfjs-dist pulls pako as MIT AND Zlib.
   "Zlib",
+  // Public-domain dedication. youch (miniflare) pulls @speed-highlight/core.
+  "CC0-1.0",
 ]);
+
+// libvips is LGPL-3.0-or-later. It is a native library of sharp, which miniflare
+// uses. sharp is only a devDependency of the private mergeclause-workers package
+// (wrangler and the Vitest plugin). It is not a dependency of the published
+// packages, the Docker image, or the Worker bundle.
+function devToolException(name) {
+  return name.startsWith("@img/sharp-libvips-");
+}
 
 const COPYLEFT = /(^|[^A-Z])(AGPL|GPL|LGPL|SSPL|EUPL|OSL|CPAL|MPL|EPL|CDDL|CECILL|RPL|BUSL)([^A-Z]|$)/i;
 
@@ -42,6 +52,7 @@ for (const entry of readdirSync(store)) {
         continue;
       }
       if (typeof manifest.name !== "string" || manifest.name === "mergeclause" || manifest.name.startsWith("mergeclause-")) continue;
+      if (devToolException(manifest.name)) continue;
       const id = `${manifest.name}@${manifest.version ?? "?"}`;
       if (seen.has(id)) continue;
       seen.add(id);
