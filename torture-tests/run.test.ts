@@ -1,8 +1,9 @@
-import { access, copyFile, mkdtemp, readFile, rename } from "node:fs/promises";
+import { access, copyFile, mkdtemp, readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
 import {
+  auditCommentPackage,
   blameFile,
   commitPaths,
   extractParagraphPlainText,
@@ -15,7 +16,6 @@ import {
   readLog,
   parseDocxBuffer,
   semanticDiffFiles,
-  sliceParagraphs,
 } from "mergeclause-core";
 import { generateAll } from "./generate.ts";
 
@@ -132,7 +132,7 @@ describe("04 comments on both sides", () => {
     expect(people).toContain("Tax Counsel");
     expect(people).toContain("Privacy Counsel");
     expect(extended.match(/w15:commentEx/g)?.length).toBe(3);
-    assertCommentGraph(documentXml, commentsXml);
+    expect(await auditMerged(out.file)).toEqual([]);
     expect(paragraphXml(out.ast, "00000023")).toBe(paragraphXml(base.ast, "00000023"));
     expect(paragraphXml(out.ast, "00000024")).toBe(paragraphXml(base.ast, "00000024"));
     expect(documentXml).toContain("sales taxes");
@@ -215,6 +215,7 @@ describe("07 overlapping edits", () => {
     expect(commentsXml).toContain(
       "Left Counsel proposed: 2. Liability. Liability shall not exceed eighteen (18) months of fees. Right Counsel proposed: 2. Liability. Liability shall not exceed six (6) months of fees.",
     );
+    expect(await auditMerged(out.file)).toEqual([]);
     expect(extractParagraphPlainText(paragraphXml(out.ast, "00000072")).accepted).toContain("twelve (12)");
     expect(paragraphXml(out.ast, "00000071")).toBe(paragraphXml(base.ast, "00000071"));
     const resolved = await mergeDocuments({
@@ -278,21 +279,55 @@ describe("repository", () => {
     expect(services?.message).toBe("baseline");
     await expect(access(join(repo, ".mergeclause", "HEAD"))).resolves.toBeUndefined();
   });
+});
 
-  it("reads and writes a legacy .docgit store without creating .mergeclause", async () => {
-    const repo = await mkdtemp(join(tmpdir(), "mergeclause-legacy-"));
-    expect(await initRepo(repo)).toBe(".mergeclause");
-    await rename(join(repo, ".mergeclause"), join(repo, ".docgit"));
-    await commitPaths(repo, {
-      message: "legacy",
-      author: "ada",
-      timestamp: "2026-01-15T00:00:00.000Z",
-      files: [await copyInto(repo, join(caseDir("01-parallel-tax-privacy"), "base.docx"))],
+describe("09 real-world MSA", () => {
+  const dir = join(process.cwd(), "torture-tests/09-real-world-msa");
+
+  it("merges dropped-in Word files without regenerating them", async () => {
+    const base = await parseDocx(join(dir, "base.docx"));
+    const started = performance.now();
+    const merged = await mergeDocuments({
+      base,
+      left: await parseDocx(join(dir, "left.docx")),
+      right: await parseDocx(join(dir, "right.docx")),
+      leftAuthor: "Tax Counsel",
+      rightAuthor: "Privacy Counsel",
+      date: "2026-01-15T00:00:00Z",
     });
-    const log = await readLog(repo);
-    expect(log.map((entry) => entry.message)).toEqual(["legacy"]);
-    await expect(access(join(repo, ".mergeclause"))).rejects.toThrow();
-    await expect(access(join(repo, ".docgit", "refs", "heads", "main"))).resolves.toBeUndefined();
+    const mergeMs = performance.now() - started;
+    expect(merged.conflicts).toHaveLength(1);
+    expect(merged.conflicts[0]?.leftText).toContain("30 days");
+    expect(merged.conflicts[0]?.rightText).toContain("90 days");
+    const out = await parseDocxBuffer(merged.docx);
+    expect(await auditMerged(out.file)).toEqual([]);
+    const documentXml = (await out.file.text("word/document.xml")) ?? "";
+    expect(documentXml).toContain('w:author="Tax Counsel"');
+    expect(documentXml).toContain('w:author="Privacy Counsel"');
+    expect(out.ast.clauses.some((clause) => clause.text.includes("similar charges"))).toBe(true);
+    expect(out.ast.clauses.some((clause) => clause.text.includes("privacy addendum"))).toBe(true);
+    const baseByPara = paragraphOccurrences(base.ast.clauses);
+    const outByPara = paragraphOccurrences(out.ast.clauses);
+    let identical = 0;
+    let edited = 0;
+    for (const [key, clause] of baseByPara) {
+      const next = outByPara.get(key);
+      if (!next?.rawXml) throw new Error(`missing paragraph ${key}`);
+      if (next.rawXml === clause.rawXml) identical += 1;
+      else {
+        edited += 1;
+        if (clause.rawXml?.includes("w:rsid")) expect(next?.rawXml).toContain("w:rsid");
+      }
+    }
+    expect(identical).toBeGreaterThan(300);
+    expect(edited).toBe(3);
+    const diffStarted = performance.now();
+    const diff = await semanticDiffFiles(join(dir, "base.docx"), join(dir, "left.docx"));
+    const diffMs = performance.now() - diffStarted;
+    expect(diff.changes.length).toBeGreaterThan(0);
+    process.stdout.write(
+      `case 09 merge ${mergeMs.toFixed(1)} ms, semantic diff base->left ${diffMs.toFixed(1)} ms, paragraphs identical ${identical}, edited ${edited}, semantic changes ${diff.changes.length}\n`,
+    );
   });
 });
 
@@ -317,26 +352,38 @@ describe("merge files writer", () => {
   });
 });
 
+function paragraphOccurrences(
+  clauses: Array<{ paraId?: string; rawXml?: string }>,
+): Map<string, { paraId?: string; rawXml?: string }> {
+  const seen = new Map<string, number>();
+  const out = new Map<string, { paraId?: string; rawXml?: string }>();
+  for (const clause of clauses) {
+    if (!clause.paraId) continue;
+    const n = seen.get(clause.paraId) ?? 0;
+    seen.set(clause.paraId, n + 1);
+    out.set(`${clause.paraId}#${n}`, clause);
+  }
+  return out;
+}
+
 function paragraphXml(ast: { clauses: Array<{ paraId?: string; rawXml?: string }> }, paraId: string): string {
   const clause = ast.clauses.find((item) => item.paraId === paraId);
   if (!clause?.rawXml) throw new Error(`missing paragraph ${paraId}`);
   return clause.rawXml;
 }
 
-function assertCommentGraph(documentXml: string, commentsXml: string): void {
-  const starts = attrIds(documentXml, "commentRangeStart");
-  const ends = attrIds(documentXml, "commentRangeEnd");
-  const refs = attrIds(documentXml, "commentReference");
-  const comments = attrIds(commentsXml, "comment");
-  expect(new Set(starts).size).toBe(starts.length);
-  expect(starts.sort()).toEqual([...ends].sort());
-  expect(starts.sort()).toEqual([...refs].sort());
-  expect(starts.sort()).toEqual([...comments].sort());
-  expect(sliceParagraphs(documentXml).length).toBeGreaterThan(0);
-}
-
-function attrIds(xml: string, tag: string): string[] {
-  return [...xml.matchAll(new RegExp(`<w:${tag}\\b[^>]*\\bw:id="([^"]+)"`, "g"))].map((match) => match[1] ?? "");
+async function auditMerged(file: { text(path: string): Promise<string | undefined> }): Promise<string[]> {
+  const part = async (path: string): Promise<string> => (await file.text(path)) ?? "";
+  return auditCommentPackage({
+    documentXml: await part("word/document.xml"),
+    commentsXml: await part("word/comments.xml"),
+    commentsExtendedXml: await part("word/commentsExtended.xml"),
+    commentsIdsXml: await part("word/commentsIds.xml"),
+    commentsExtensibleXml: await part("word/commentsExtensible.xml"),
+    peopleXml: await part("word/people.xml"),
+    contentTypesXml: await part("[Content_Types].xml"),
+    relsXml: await part("word/_rels/document.xml.rels"),
+  });
 }
 
 async function copyInto(repo: string, source: string): Promise<string> {

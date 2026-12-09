@@ -1,18 +1,27 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
 import { alignClauses } from "../diff/align.js";
-import { diffText } from "../diff/token-diff.js";
 import type { Clause, CommentModel, ResolutionChoice } from "../ast/schema.js";
 import { canonicalCompareText } from "../ast/text.js";
 import { MergeclauseError } from "../errors.js";
 import { PRODUCT_TITLE } from "../product.js";
 import { parseDocx, type ParsedDocx } from "../parsers/docx-parser.js";
 import { DocxFile } from "../ooxml/docx-file.js";
-import { addCommentAnchors, replaceParagraphBody } from "../ooxml/paragraphs.js";
+import { addCommentAnchors } from "../ooxml/paragraphs.js";
 import { CONTENT_TYPES, REL_TYPES, wordDate } from "../ooxml/xml.js";
 import { ensureContentOverride, ensureRelationship } from "../ooxml/xml.js";
-import { mergeCommentModels, renderCommentsExtendedXml, renderCommentsXml, renderPeopleXml, type CommentDraft } from "./comments.js";
+import {
+  ensureCommentStyles,
+  mergeCommentModels,
+  renderCommentsExtendedXml,
+  renderCommentsExtensibleXml,
+  renderCommentsIdsXml,
+  renderCommentsXml,
+  renderPeopleXml,
+  type CommentDraft,
+} from "./comments.js";
 import { insertedParagraph, revisionRuns, rewriteDocument, wrapAnchors, type ParagraphPiece } from "./ooxml-writer.js";
+import { rewriteParagraphText } from "./run-edit.js";
 
 export interface MergeConflict {
   id: string;
@@ -193,6 +202,8 @@ export async function mergeDocuments(input: MergeInput): Promise<MergeResult> {
   if (mergedComments.comments.length > 0) {
     file.setText("word/comments.xml", renderCommentsXml(mergedComments.comments));
     file.setText("word/commentsExtended.xml", renderCommentsExtendedXml(mergedComments.comments));
+    file.setText("word/commentsIds.xml", renderCommentsIdsXml(mergedComments.comments));
+    file.setText("word/commentsExtensible.xml", renderCommentsExtensibleXml(mergedComments.comments));
     file.setText("word/people.xml", renderPeopleXml(mergedComments.people));
     await ensureCommentParts(file);
   }
@@ -333,13 +344,14 @@ function renderRow(
   }
   if (row.status === "deleted-left" || row.status === "deleted-right" || row.status === "deleted-both") {
     const author = row.status === "deleted-right" ? rightAuthor : leftAuthor;
-    const inner = wrapAnchors(revisionRuns([{ op: "delete", text: row.base.text }], author, date), extraCommentIds);
-    return { xml: replaceParagraphBody(original, inner), frozen: false };
+    return { xml: addCommentAnchors(rewriteParagraphText(original, "", author, date), extraCommentIds), frozen: false };
   }
   const chosen = chosenClause(row, left, right);
   const author = row.status === "right" ? rightAuthor : leftAuthor;
-  const inner = wrapAnchors(revisionRuns(diffText(row.base.text, chosen?.text ?? ""), author, date), extraCommentIds);
-  return { xml: replaceParagraphBody(original, inner), frozen: false };
+  return {
+    xml: addCommentAnchors(rewriteParagraphText(original, chosen?.text ?? row.base.text, author, date), extraCommentIds),
+    frozen: false,
+  };
 }
 
 function chosenClause(row: Row, left: SideView, right: SideView): Clause | undefined {
@@ -499,13 +511,19 @@ async function ensureCommentParts(file: DocxFile): Promise<void> {
   let types = contentTypes;
   types = ensureContentOverride(types, "/word/comments.xml", CONTENT_TYPES.comments);
   types = ensureContentOverride(types, "/word/commentsExtended.xml", CONTENT_TYPES.commentsExtended);
+  types = ensureContentOverride(types, "/word/commentsIds.xml", CONTENT_TYPES.commentsIds);
+  types = ensureContentOverride(types, "/word/commentsExtensible.xml", CONTENT_TYPES.commentsExtensible);
   types = ensureContentOverride(types, "/word/people.xml", CONTENT_TYPES.people);
   let relationships = rels;
   relationships = ensureRelationship(relationships, REL_TYPES.comments, "comments.xml");
   relationships = ensureRelationship(relationships, REL_TYPES.commentsExtended, "commentsExtended.xml");
+  relationships = ensureRelationship(relationships, REL_TYPES.commentsIds, "commentsIds.xml");
+  relationships = ensureRelationship(relationships, REL_TYPES.commentsExtensible, "commentsExtensible.xml");
   relationships = ensureRelationship(relationships, REL_TYPES.people, "people.xml");
   file.setText("[Content_Types].xml", types);
   file.setText("word/_rels/document.xml.rels", relationships);
+  const styles = await file.text("word/styles.xml");
+  if (styles) file.setText("word/styles.xml", ensureCommentStyles(styles));
 }
 
 export function conflictsExitCode(result: MergeResult): number {

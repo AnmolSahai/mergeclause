@@ -1,6 +1,14 @@
+import type { CommentModel } from "../ast/schema.js";
+import {
+  renderCommentsExtendedXml,
+  renderCommentsExtensibleXml,
+  renderCommentsIdsXml,
+  renderCommentsXml,
+  renderPeopleXml,
+} from "../merge/comments.js";
 import { DocxFile } from "./docx-file.js";
 import { commentEnds, commentStarts, textRun } from "./paragraphs.js";
-import { CONTENT_TYPES, escapeAttr, escapeXml, REL_TYPES, wordDate } from "./xml.js";
+import { CONTENT_TYPES, escapeAttr, REL_TYPES } from "./xml.js";
 
 export interface DocxParagraphInput {
   paraId: string;
@@ -39,8 +47,6 @@ const W_NS = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
 const W14_NS = "http://schemas.microsoft.com/office/word/2010/wordml";
 const R_NS = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
 const MC_NS = "http://schemas.openxmlformats.org/markup-compatibility/2006";
-const W15_NS = "http://schemas.microsoft.com/office/word/2012/wordml";
-
 export async function buildDocx(input: DocxBuildInput): Promise<Uint8Array> {
   const comments = input.comments ?? [];
   const people = input.people ?? defaultPeople(comments);
@@ -64,15 +70,24 @@ export async function buildDocx(input: DocxBuildInput): Promise<Uint8Array> {
   if (comments.length > 0) {
     overrides.push(`<Override PartName="/word/comments.xml" ContentType="${CONTENT_TYPES.comments}"/>`);
     overrides.push(`<Override PartName="/word/commentsExtended.xml" ContentType="${CONTENT_TYPES.commentsExtended}"/>`);
+    overrides.push(`<Override PartName="/word/commentsIds.xml" ContentType="${CONTENT_TYPES.commentsIds}"/>`);
+    overrides.push(`<Override PartName="/word/commentsExtensible.xml" ContentType="${CONTENT_TYPES.commentsExtensible}"/>`);
     overrides.push(`<Override PartName="/word/people.xml" ContentType="${CONTENT_TYPES.people}"/>`);
     rels.push(`<Relationship Id="rId${rel}" Type="${REL_TYPES.comments}" Target="comments.xml"/>`);
     rel += 1;
     rels.push(`<Relationship Id="rId${rel}" Type="${REL_TYPES.commentsExtended}" Target="commentsExtended.xml"/>`);
     rel += 1;
+    rels.push(`<Relationship Id="rId${rel}" Type="${REL_TYPES.commentsIds}" Target="commentsIds.xml"/>`);
+    rel += 1;
+    rels.push(`<Relationship Id="rId${rel}" Type="${REL_TYPES.commentsExtensible}" Target="commentsExtensible.xml"/>`);
+    rel += 1;
     rels.push(`<Relationship Id="rId${rel}" Type="${REL_TYPES.people}" Target="people.xml"/>`);
-    file.setText("word/comments.xml", commentsXml(comments));
-    file.setText("word/commentsExtended.xml", commentsExtendedXml(comments));
-    file.setText("word/people.xml", peopleXml(people));
+    const models = comments.map(toCommentModel);
+    file.setText("word/comments.xml", renderCommentsXml(models));
+    file.setText("word/commentsExtended.xml", renderCommentsExtendedXml(models));
+    file.setText("word/commentsIds.xml", renderCommentsIdsXml(models));
+    file.setText("word/commentsExtensible.xml", renderCommentsExtensibleXml(models));
+    file.setText("word/people.xml", renderPeopleXml(people));
   }
   file.setText("word/document.xml", documentXml(input.paragraphs));
   file.setText("word/styles.xml", stylesXml());
@@ -98,34 +113,17 @@ function renderParagraph(paragraph: DocxParagraphInput): string {
   return `<w:p w14:paraId="${escapeAttr(paragraph.paraId)}" w14:textId="${escapeAttr(paragraph.paraId)}">${pPr}${commentStarts(ids)}${inner}${commentEnds(ids)}</w:p>`;
 }
 
-function commentsXml(comments: readonly DocxCommentInput[]): string {
-  const items = comments
-    .map((comment) => {
-      const date = comment.date ? ` w:date="${escapeAttr(wordDate(comment.date))}"` : "";
-      const initials = comment.initials ? ` w:initials="${escapeAttr(comment.initials)}"` : "";
-      return `<w:comment w:id="${escapeAttr(comment.id)}" w:author="${escapeAttr(comment.author)}"${date}${initials}><w:p w14:paraId="${escapeAttr(comment.paraId)}" w14:textId="${escapeAttr(comment.paraId)}"><w:pPr><w:pStyle w:val="CommentText"/></w:pPr><w:r><w:t xml:space="preserve">${escapeXml(comment.text)}</w:t></w:r></w:p></w:comment>`;
-    })
-    .join("");
-  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<w:comments xmlns:w="${W_NS}" xmlns:w14="${W14_NS}" xmlns:mc="${MC_NS}" mc:Ignorable="w14">${items}</w:comments>`;
-}
-
-function commentsExtendedXml(comments: readonly DocxCommentInput[]): string {
-  const items = comments.map((comment) => `<w15:commentEx w15:paraId="${escapeAttr(comment.paraId)}" w15:done="0"/>`).join("");
-  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<w15:commentsEx xmlns:w15="${W15_NS}" xmlns:mc="${MC_NS}" mc:Ignorable="w15">${items}</w15:commentsEx>`;
-}
-
-function peopleXml(people: readonly DocxPersonInput[]): string {
-  const items = people
-    .map((person) => {
-      const provider = person.providerId ?? "None";
-      const user = person.userId ?? person.author;
-      return `<w15:person w15:author="${escapeAttr(person.author)}"><w15:presenceInfo w15:providerId="${escapeAttr(provider)}" w15:userId="${escapeAttr(user)}"/></w15:person>`;
-    })
-    .join("");
-  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<w15:people xmlns:w15="${W15_NS}" xmlns:mc="${MC_NS}" mc:Ignorable="w15">${items}</w15:people>`;
+function toCommentModel(comment: DocxCommentInput): CommentModel {
+  const model: CommentModel = {
+    id: comment.id,
+    author: comment.author,
+    text: comment.text,
+    paraId: comment.paraId,
+    paragraphParaIds: [comment.paraId],
+  };
+  if (comment.date) model.date = comment.date;
+  if (comment.initials) model.initials = comment.initials;
+  return model;
 }
 
 function defaultPeople(comments: readonly DocxCommentInput[]): DocxPersonInput[] {

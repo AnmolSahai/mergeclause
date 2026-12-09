@@ -4,7 +4,6 @@ import { Command, CommanderError } from "commander";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import {
   MergeclauseError,
-  LEGACY_STORE_DIR,
   PRODUCT_SLUG,
   PRODUCT_VERSION,
   STORE_DIR,
@@ -45,7 +44,7 @@ export async function main(argv: string[], io: Io = defaultIo): Promise<number> 
 
   program
     .command("init")
-    .description(`Create a ${STORE_DIR} repository. An existing ${LEGACY_STORE_DIR} store is kept.`)
+    .description(`Create a ${STORE_DIR} repository`)
     .action(async () => {
       const store = await initRepo(process.cwd());
       io.stdout(`initialized ${store}\n`);

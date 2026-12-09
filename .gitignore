@@ -6,7 +6,6 @@ coverage/
 *.log
 torture-tests/out/
 torture-tests/fixtures/
-.docgit/
 .mergeclause/
 lo-profile/
 .tools/

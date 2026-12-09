@@ -1,10 +1,4 @@
-export {
-  LEGACY_STORE_DIR,
-  PRODUCT_SLUG,
-  PRODUCT_TITLE,
-  PRODUCT_VERSION,
-  STORE_DIR,
-} from "./product.js";
+export { PRODUCT_SLUG, PRODUCT_TITLE, PRODUCT_VERSION, STORE_DIR } from "./product.js";
 export { MergeclauseError, type MergeclauseErrorCode } from "./errors.js";
 export {
   ClauseSchema,
@@ -50,4 +44,6 @@ export {
   type Playbook,
 } from "./diff/lint.js";
 export { conflictsExitCode, mergeDocuments, mergeFiles, type MergeConflict, type MergeInput, type MergeResult } from "./merge/three-way.js";
+export { auditCommentPackage, type CommentPackageParts } from "./merge/comments.js";
+export { rewriteParagraphText } from "./merge/run-edit.js";
 export { blameFile, commitPaths, formatBlame, formatLog, initRepo, readLog, type BlameEntry, type LogEntry } from "./repo/history.js";

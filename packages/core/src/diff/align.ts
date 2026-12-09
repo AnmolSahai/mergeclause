@@ -55,7 +55,7 @@ export function alignClauses(left: readonly Clause[], right: readonly Clause[]):
     for (const entry of remainingRight) {
       const rightBody = canonicalCompareText(entry.clause.body);
       let score = jaccard(leftShingles, shinglesOf(entry.clause));
-      if (leftBody.length > 0 && leftBody === rightBody) score = 1;
+      if (leftBody === rightBody) score = 1;
       if (score >= MATCH_THRESHOLD) candidates.push({ leftIndex, rightIndex: entry.index, score });
     }
   });

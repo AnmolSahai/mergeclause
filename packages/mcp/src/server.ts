@@ -122,7 +122,7 @@ export function createServer(): McpServer {
   server.registerTool(
     "doc_clause_blame",
     {
-      description: "Blame each clause in a file stored in a .mergeclause repository. A legacy .docgit store is read when it is the only store present.",
+      description: "Blame each clause in a file stored in a .mergeclause repository.",
       inputSchema: {
         repoPath: z.string(),
         filePath: z.string(),

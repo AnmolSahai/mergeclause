@@ -1,7 +1,9 @@
 {
   "name": "mergeclause",
   "version": "0.1.0",
+  "description": "CLI for headless three-way merge, semantic diff, and playbook checks on Word and PDF contracts.",
   "license": "AGPL-3.0-only",
+  "files": ["dist", "README.md", "LICENSE"],
   "type": "module",
   "engines": {
     "node": ">=22"

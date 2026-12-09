@@ -61,6 +61,8 @@ export function wordDate(iso: string): string {
 export const CONTENT_TYPES = {
   comments: "application/vnd.openxmlformats-officedocument.wordprocessingml.comments+xml",
   commentsExtended: "application/vnd.openxmlformats-officedocument.wordprocessingml.commentsExtended+xml",
+  commentsIds: "application/vnd.openxmlformats-officedocument.wordprocessingml.commentsIds+xml",
+  commentsExtensible: "application/vnd.openxmlformats-officedocument.wordprocessingml.commentsExtensible+xml",
   people: "application/vnd.openxmlformats-officedocument.wordprocessingml.people+xml",
   numbering: "application/vnd.openxmlformats-officedocument.wordprocessingml.numbering+xml",
 } as const;
@@ -68,6 +70,8 @@ export const CONTENT_TYPES = {
 export const REL_TYPES = {
   comments: "http://schemas.openxmlformats.org/officeDocument/2006/relationships/comments",
   commentsExtended: "http://schemas.microsoft.com/office/2011/relationships/commentsExtended",
+  commentsIds: "http://schemas.microsoft.com/office/2016/09/relationships/commentsIds",
+  commentsExtensible: "http://schemas.microsoft.com/office/2018/08/relationships/commentsExtensible",
   people: "http://schemas.microsoft.com/office/2011/relationships/people",
   numbering: "http://schemas.openxmlformats.org/officeDocument/2006/relationships/numbering",
   styles: "http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles",
@@ -85,7 +89,8 @@ export function ensureContentOverride(xml: string, partName: string, contentType
 export function ensureRelationship(xml: string, type: string, target: string): string {
   if (xml.includes(`Type="${type}"`)) return xml;
   const ids = [...xml.matchAll(/Id="rId(\d+)"/g)].map((match) => Number(match[1]));
-  const next = Math.max(0, ...ids) + 1;
+  let next = Math.max(0, ...ids) + 1;
+  while (xml.includes(`Id="rId${next}"`)) next += 1;
   const rel = `<Relationship Id="rId${next}" Type="${type}" Target="${target}"/>`;
   if (!xml.includes("</Relationships>")) {
     throw new MergeclauseError("document relationships have no Relationships root", 3, "invalid");
