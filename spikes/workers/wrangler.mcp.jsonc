@@ -1,0 +1,11 @@
+{
+  "name": "mergeclause-workers-mcp-spike",
+  "main": "src/mcp.ts",
+  "compatibility_date": "2026-12-09",
+  "compatibility_flags": ["nodejs_compat"],
+  "alias": {
+    "node:module": "./shims/node-module.ts"
+  },
+  "workers_dev": false,
+  "preview_urls": false
+}

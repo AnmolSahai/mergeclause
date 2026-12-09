@@ -1,0 +1,28 @@
+{
+  "transport": "WebStandardStreamableHTTPServerTransport",
+  "endpoint": "http://127.0.0.1:8788/mcp",
+  "session": "one module-level McpServer for the isolate",
+  "toolsListed": [
+    "doc_clause_blame",
+    "doc_lint_playbook",
+    "doc_resolve_conflict",
+    "doc_semantic_diff",
+    "doc_three_way_merge"
+  ],
+  "toolCall": {
+    "name": "doc_semantic_diff",
+    "arguments": {
+      "leftPath": "torture-tests/09-real-world-msa/base.docx",
+      "rightPath": "torture-tests/09-real-world-msa/left.docx"
+    },
+    "isError": true,
+    "text": "no such file or directory, readAll '/bundle/torture-tests/09-real-world-msa/base.docx'"
+  },
+  "secondClientInitialize": "Invalid Request: Server already initialized",
+  "bundle": {
+    "wrangler": "4.172.1 deploy --dry-run",
+    "uncompressedBytes": 2254476,
+    "gzipBytes": 445945,
+    "includesPdfWorker": false
+  }
+}
