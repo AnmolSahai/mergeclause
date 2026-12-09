@@ -16,6 +16,7 @@ import {
   formatViolations,
   initRepo,
   lintFile,
+  licenseStatus,
   mergeFiles,
   readLog,
   semanticDiffFiles,
@@ -161,6 +162,22 @@ export async function main(argv: string[], io: Io = defaultIo): Promise<number> 
         port,
         token: token && token.length > 0 ? token : undefined,
       });
+    });
+
+  // Public JWKs live only in packages/core/src/license-keys.ts (LICENSE_PUBLIC_KEYS).
+  program
+    .command("license")
+    .description("Show commercial license status. Does not block or change any other command.")
+    .argument("[verify]", "pass verify for the same check")
+    .option("--online", "POST the key to https://mergeclause.com/api/license/verify and show active, past_due, or canceled")
+    .option("--json", "print JSON")
+    .action(async (verify: string | undefined, opts: { online?: boolean; json?: boolean }) => {
+      if (verify !== undefined && verify !== "verify") {
+        throw new MergeclauseError(`unknown license command ${verify}`, 3, "usage");
+      }
+      const status = await licenseStatus({ online: opts.online === true });
+      io.stdout(opts.json ? `${JSON.stringify(status, null, 2)}\n` : `${status.message}\n`);
+      exitCode = status.exitCode;
     });
 
   try {

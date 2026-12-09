@@ -7,6 +7,7 @@ import {
   blameFile,
   formatSemanticDiff,
   formatViolations,
+  licenseStatus,
   lintFile,
   mergeFiles,
   semanticDiffFiles,
@@ -19,6 +20,7 @@ export const TOOL_NAMES = [
   "doc_resolve_conflict",
   "doc_lint_playbook",
   "doc_clause_blame",
+  "license_status",
 ] as const;
 
 export function createServer(): McpServer {
@@ -131,6 +133,20 @@ export function createServer(): McpServer {
     async ({ repoPath, filePath }) => {
       const entries = await blameFile(repoPath, filePath);
       return textResult(JSON.stringify(entries, null, 2));
+    },
+  );
+
+  server.registerTool(
+    "license_status",
+    {
+      description:
+        "Read the local commercial license. Offline and read-only. Does not phone home, and does not change AGPL behavior.",
+      inputSchema: {},
+      annotations: { readOnlyHint: true, openWorldHint: false },
+    },
+    async () => {
+      const status = await licenseStatus();
+      return textResult(`${status.message}\n\n${JSON.stringify(status, null, 2)}`);
     },
   );
 
