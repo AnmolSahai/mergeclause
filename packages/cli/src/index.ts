@@ -1,6 +1,7 @@
 #!/usr/bin/env node
+import { realpathSync } from "node:fs";
 import { Command, CommanderError } from "commander";
-import { pathToFileURL } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import {
   MergeclauseError,
   LEGACY_STORE_DIR,
@@ -164,7 +165,18 @@ export async function main(argv: string[], io: Io = defaultIo): Promise<number> 
   return exitCode;
 }
 
-const invokedDirectly = process.argv[1] ? pathToFileURL(process.argv[1]).href === import.meta.url : false;
+/** pnpm exposes the bin through a symlink. import.meta.url is the real file. */
+function isDirectInvocation(): boolean {
+  const argvPath = process.argv[1];
+  if (!argvPath) return false;
+  try {
+    return realpathSync(argvPath) === realpathSync(fileURLToPath(import.meta.url));
+  } catch {
+    return pathToFileURL(argvPath).href === import.meta.url;
+  }
+}
+
+const invokedDirectly = isDirectInvocation();
 if (invokedDirectly) {
   main(process.argv.slice(2)).then(
     (code) => {

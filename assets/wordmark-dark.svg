@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 248 40" role="img">
+  <title>mergeclause</title>
+  <g transform="translate(2 6)">
+    <g fill="none" stroke="#7DCEB4" stroke-width="1.6" stroke-linecap="round">
+      <path d="M2 8 H10"/>
+      <path d="M2 16 H10"/>
+      <path d="M2 24 H10"/>
+      <path d="M10 8 C16 8 16 16 22 16"/>
+      <path d="M10 16 H22"/>
+      <path d="M10 24 C16 24 16 16 22 16"/>
+      <path d="M22 16 H30" stroke="#F3F2EC"/>
+    </g>
+    <circle cx="2" cy="8" r="1.6" fill="#A4A39C"/>
+    <circle cx="2" cy="16" r="1.6" fill="#A4A39C"/>
+    <circle cx="2" cy="24" r="1.6" fill="#A4A39C"/>
+    <circle cx="30" cy="16" r="2.1" fill="#7DCEB4"/>
+    </g>
+  <text x="44" y="27" fill="#F3F2EC" font-family="Inter, Helvetica, Arial, sans-serif" font-size="22" font-weight="600" letter-spacing="-0.4">mergeclause</text>
+</svg>
