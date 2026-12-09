@@ -26,7 +26,7 @@ mergeclause license --online
 
 Exit status is 0 when there is no key, the key is valid, or verification is not configured yet. Exit status is 1 only when this command is run and the key is invalid or expired. `{date}` is the UTC calendar date of `expires`.
 
-`--online` POSTs `{ "key" }` to `https://mergeclause.com/api/license/verify` and appends `active`, `past_due`, or `canceled`. If the machine is offline, or the response has no such status, the offline line still prints and the command adds `online status unavailable`. No other command phones home. Nothing is sent except that POST body.
+`--online` POSTs `{ "key" }` to `https://mergeclause.com/api/license/verify` and appends `active`, `past_due`, `canceled`, or `unknown`. A canceled subscription comes back as `valid: false` with `status: "canceled"`, plus `plan`, `email`, `company`, and `expires`. If the machine is offline, the response is not that shape, or the server returns 405, the offline line still prints and the command adds `online status unavailable`. No other command phones home. Nothing is sent except that POST body.
 
 ## Token
 
@@ -36,7 +36,7 @@ The landing worker issues:
 base64url(UTF-8 JSON) + "." + base64url(Ed25519 signature)
 ```
 
-The signed bytes are the UTF-8 of the first segment, the text before the dot. JSON fields are `lid`, `email`, `company`, `plan`, `product`, `seats`, `issued`, `expires`, `sub`, and optionally `kid`. `product` and `seats` are `1`. The token is expired when `Date.parse(expires) <= Date.now()`. A missing `kid` selects the `default` public key.
+The signed bytes are the UTF-8 of the first segment, the text before the dot. JSON fields are `lid`, `email`, `company`, `plan`, `product`, `seats`, `issued`, `expires`, `sub`, and optionally `kid`. `product` and `seats` are `1`. New tokens put `kid` first. `kid` is the RFC 7638 thumbprint of the signing public key, `base64url(SHA-256)` of `{"crv":"Ed25519","kty":"OKP","x":"..."}`. The token is expired when `Date.parse(expires) <= Date.now()`. A missing `kid` selects the `default` public key. A thumbprint `kid` selects the pasted key with that `x`.
 
 ## Library and MCP
 
@@ -54,6 +54,6 @@ The MCP tool `license_status` is read-only and offline. It does not take argumen
 
 Paste the public JWK here, and only here: `LICENSE_PUBLIC_KEYS` in `packages/core/src/license-keys.ts`.
 
-Generate it in [AnmolSahai/mergeclause-landing](https://github.com/AnmolSahai/mergeclause-landing) with `npm run keypair`. Paste the printed `{ "kty": "OKP", "crv": "Ed25519", "x": "..." }` over the `default` entry. Add another kid when the signing key rotates, and keep the previous kid so tokens already issued still verify.
+Generate it in [AnmolSahai/mergeclause-landing](https://github.com/AnmolSahai/mergeclause-landing) with `npm run keypair`. Paste the printed `{ "kty": "OKP", "crv": "Ed25519", "x": "..." }` over the `default` entry. `GET /api/license/public-key` returns the same JWK plus `kid`. You do not copy `kid` into the map key: a token whose `kid` is that thumbprint matches the pasted `x`. Add another JWK when the signing key rotates, and keep the previous one so tokens already issued still verify.
 
 While `x` is `LICENSE_PUBLIC_KEY_PLACEHOLDER`, a present key reports `license verification not configured` and the command exits 0. The test `ships the placeholder instead of a real signing key` in `packages/core/test/license.test.ts` asserts that placeholder. Update the test when you paste the real JWK. Do not commit a test keypair as the production key. Tests generate a throwaway keypair in memory.

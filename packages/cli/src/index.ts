@@ -169,7 +169,7 @@ export async function main(argv: string[], io: Io = defaultIo): Promise<number> 
     .command("license")
     .description("Show commercial license status. Does not block or change any other command.")
     .argument("[verify]", "pass verify for the same check")
-    .option("--online", "POST the key to https://mergeclause.com/api/license/verify and show active, past_due, or canceled")
+    .option("--online", "POST the key to https://mergeclause.com/api/license/verify and show active, past_due, canceled, or unknown")
     .option("--json", "print JSON")
     .action(async (verify: string | undefined, opts: { online?: boolean; json?: boolean }) => {
       if (verify !== undefined && verify !== "verify") {

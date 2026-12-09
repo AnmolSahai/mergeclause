@@ -287,7 +287,7 @@ mergeclause license verify --json
 mergeclause license --online
 ```
 
-`mergeclause license` prints `Licensed to {company or email} · {plan} · valid until {date}`, `No commercial license found (open-source AGPLv3 use is free)`, `Invalid or expired license key`, or `license verification not configured`. Exit status is 0 when there is no key or the key is valid. Exit status is 1 only when this command is run and the key is invalid or expired. No other command reads the network. `--online` POSTs `{ "key" }` to `https://mergeclause.com/api/license/verify` and prints `active`, `past_due`, or `canceled`. If that request fails, the offline result still prints.
+`mergeclause license` prints `Licensed to {company or email} · {plan} · valid until {date}`, `No commercial license found (open-source AGPLv3 use is free)`, `Invalid or expired license key`, or `license verification not configured`. Exit status is 0 when there is no key or the key is valid. Exit status is 1 only when this command is run and the key is invalid or expired. No other command reads the network. `--online` POSTs `{ "key" }` to `https://mergeclause.com/api/license/verify` and prints `active`, `past_due`, `canceled`, or `unknown`. A canceled key is `valid: false`. If that request fails, the offline result still prints.
 
 Library callers use `licenseStatus()` from `mergeclause-core`. The MCP tool `license_status` is the same check, offline and read-only.
 

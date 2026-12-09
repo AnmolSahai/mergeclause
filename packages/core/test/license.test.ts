@@ -10,6 +10,7 @@ import {
   LICENSE_VERIFY_URL,
   licenseFilePath,
   licenseStatus,
+  signingKeyId,
   type LicensePayload,
   type LicensePublicJwk,
   type LicenseStatusOptions,
@@ -128,6 +129,27 @@ describe("commercial license", () => {
 
     const wrongKey = await check({ key: await signLicense(rotatedPrivate, payload), keys });
     expect(wrongKey.reason).toBe("bad_signature");
+  });
+
+  it("maps a thumbprint kid onto the pasted public key", async () => {
+    expect(await signingKeyId("11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo")).toBe(
+      "kPrK_qmxVWaYVA9wwBF6Iuo3vVzz7TxHCTwXBygrS4k",
+    );
+    const kid = await signingKeyId(defaultX);
+    const token = await signLicense(defaultPrivate, { ...payload, kid });
+    const segment = token.split(".")[0] ?? "";
+    expect(Buffer.from(segment, "base64url").toString("utf8").startsWith(`{"kid":"${kid}"`)).toBe(true);
+
+    const pasted = { [DEFAULT_LICENSE_KEY_ID]: publicJwk(defaultX) };
+    const status = await check({ key: token, keys: pasted });
+    expect(status.state).toBe("valid");
+    expect(status.exitCode).toBe(0);
+    expect(status.payload?.kid).toBe(kid);
+    expect(Object.keys(pasted)).not.toContain(kid);
+
+    const withoutKid = await check({ key: await signLicense(defaultPrivate, payload), keys: pasted });
+    expect(withoutKid.state).toBe("valid");
+    expect(withoutKid.payload?.kid).toBeUndefined();
   });
 
   it("reports no key without reading the network", async () => {
@@ -277,6 +299,52 @@ describe("commercial license", () => {
     expect(callsWhenLocal).toBe(0);
     expect(localOnly.message).toBe("Licensed to Example Legal AI · commercial · valid until 2030-01-15");
   });
+
+  it("parses the verify response, including a canceled key", async () => {
+    const token = await signLicense(defaultPrivate, payload);
+    const canceledBody = {
+      valid: false,
+      status: "canceled",
+      plan: "commercial",
+      email: "ada@example.com",
+      company: "Example Legal AI",
+      expires: EXPIRES,
+    };
+    const canceled = await check({
+      key: token,
+      online: true,
+      fetchImpl: async () => new Response(JSON.stringify(canceledBody), { status: 200 }),
+    });
+    expect(canceled.state).toBe("valid");
+    expect(canceled.exitCode).toBe(0);
+    expect(canceled.message).toBe("Licensed to Example Legal AI · commercial · valid until 2030-01-15 · canceled");
+    expect(canceled.online).toEqual(canceledBody);
+
+    const activeBody = { ...canceledBody, valid: true, status: "active" };
+    const active = await check({
+      key: token,
+      online: true,
+      fetchImpl: async () => new Response(JSON.stringify(activeBody), { status: 200 }),
+    });
+    expect(active.online).toEqual(activeBody);
+
+    const unknownBody = { valid: false, status: "unknown", plan: "", email: "", company: "", expires: "" };
+    const unknown = await check({
+      key: token,
+      online: true,
+      fetchImpl: async () => new Response(JSON.stringify(unknownBody), { status: 200 }),
+    });
+    expect(unknown.online).toEqual(unknownBody);
+    expect(unknown.message.endsWith(" · unknown")).toBe(true);
+
+    const rejected = await check({
+      key: token,
+      online: true,
+      fetchImpl: async () => new Response(JSON.stringify({ error: "method_not_allowed" }), { status: 405 }),
+    });
+    expect(rejected.online).toEqual({ status: "unavailable" });
+    expect(rejected.exitCode).toBe(0);
+  });
 });
 
 function check(extra: LicenseStatusOptions = {}) {
@@ -305,8 +373,8 @@ function canonical(body: LicensePayload): LicensePayload {
     expires: body.expires,
     sub: body.sub,
   };
-  if (body.kid) encoded.kid = body.kid;
-  return encoded;
+  if (!body.kid) return encoded;
+  return { kid: body.kid, ...encoded };
 }
 
 async function signLicense(privateKey: webcrypto.CryptoKey, body: LicensePayload): Promise<string> {

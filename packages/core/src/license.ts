@@ -13,14 +13,16 @@ const subtle = webcrypto.subtle;
 const textEncoder = new TextEncoder();
 const textDecoder = new TextDecoder();
 
-/** Matches the landing worker's reject cap for `GET /api/license/verify?key=`. */
+/** Matches the landing worker's reject cap for the `key` field. */
 const MAX_TOKEN_LENGTH = 8192;
 const MAX_FILE_BYTES = 16_384;
 const ONLINE_TIMEOUT_MS = 10_000;
 
 /**
  * Only `mergeclause license --online` uses this URL.
- * Body is `{ "key" }`. A 200 response is `{ "status": "active" | "past_due" | "canceled" }`.
+ * Body is `{ "key" }`. A 200 response is
+ * `{ valid, status: "active" | "past_due" | "canceled" | "unknown", plan, email, company, expires }`.
+ * `canceled` comes back with `valid: false`.
  */
 export const LICENSE_VERIFY_URL = "https://mergeclause.com/api/license/verify";
 
@@ -41,7 +43,16 @@ export type LicenseState = "missing" | "unconfigured" | "valid" | "expired" | "i
 
 export type LicenseFailureReason = "missing" | "unconfigured" | "malformed" | "bad_signature" | "unknown_kid" | "expired";
 
-export type LicenseOnlineStatus = "active" | "past_due" | "canceled" | "unavailable";
+export type LicenseOnlineStatus = "active" | "past_due" | "canceled" | "unknown" | "unavailable";
+
+export interface LicenseOnline {
+  status: LicenseOnlineStatus;
+  valid?: boolean;
+  plan?: string;
+  email?: string;
+  company?: string;
+  expires?: string;
+}
 
 export interface LicenseStatus {
   state: LicenseState;
@@ -52,7 +63,7 @@ export interface LicenseStatus {
   plan?: string;
   expires?: string;
   payload?: LicensePayload;
-  online?: { status: LicenseOnlineStatus };
+  online?: LicenseOnline;
 }
 
 export interface LicenseStatusOptions {
@@ -150,12 +161,10 @@ async function verifyOffline(
   const parsed = parseToken(token);
   if (!parsed.ok) return baseResult("invalid", "malformed");
 
-  const kid = parsed.payload.kid ?? DEFAULT_LICENSE_KEY_ID;
-  const jwk = keys[kid];
-  if (!jwk) return baseResult("invalid", "unknown_kid");
-  if (!isConfigured(jwk)) return baseResult("unconfigured", "unconfigured");
+  const selected = await selectKey(parsed.payload.kid, keys);
+  if (!selected.ok) return baseResult(selected.state, selected.reason);
 
-  const signatureOk = await verifySignature(jwk, parsed.segment, parsed.signature);
+  const signatureOk = await verifySignature(selected.jwk, parsed.segment, parsed.signature);
   if (signatureOk === "unconfigured") return baseResult("unconfigured", "unconfigured");
   if (signatureOk === "bad") return baseResult("invalid", "bad_signature");
 
@@ -210,7 +219,7 @@ function asPayload(value: unknown): LicensePayload | undefined {
   ) {
     return undefined;
   }
-  if ("kid" in record && record.kid !== undefined && typeof record.kid !== "string") return undefined;
+  if ("kid" in record && (typeof record.kid !== "string" || record.kid.length === 0)) return undefined;
   const payload: LicensePayload = {
     lid: record.lid,
     email: record.email,
@@ -222,8 +231,39 @@ function asPayload(value: unknown): LicensePayload | undefined {
     expires: record.expires,
     sub: record.sub,
   };
-  if (typeof record.kid === "string" && record.kid.trim()) payload.kid = record.kid.trim();
+  if (typeof record.kid === "string") payload.kid = record.kid;
   return payload;
+}
+
+/** RFC 7638 thumbprint: base64url(SHA-256) of the lexicographic Ed25519 public JWK. */
+export async function signingKeyId(x: string): Promise<string> {
+  const canonical = JSON.stringify({ crv: "Ed25519", kty: "OKP", x });
+  const digest = new Uint8Array(await subtle.digest("SHA-256", textEncoder.encode(canonical)));
+  return Buffer.from(digest).toString("base64url");
+}
+
+async function selectKey(
+  kid: string | undefined,
+  keys: Readonly<Record<string, LicensePublicJwk>>,
+): Promise<{ ok: true; jwk: LicensePublicJwk } | { ok: false; state: "invalid" | "unconfigured"; reason: "unknown_kid" | "unconfigured" }> {
+  if (!kid) {
+    const fallback = keys[DEFAULT_LICENSE_KEY_ID];
+    if (!fallback) return { ok: false, state: "invalid", reason: "unknown_kid" };
+    if (!isConfigured(fallback)) return { ok: false, state: "unconfigured", reason: "unconfigured" };
+    return { ok: true, jwk: fallback };
+  }
+
+  const named = keys[kid];
+  if (named) {
+    if (!isConfigured(named)) return { ok: false, state: "unconfigured", reason: "unconfigured" };
+    return { ok: true, jwk: named };
+  }
+
+  for (const jwk of Object.values(keys)) {
+    if (!isConfigured(jwk)) continue;
+    if ((await signingKeyId(jwk.x)) === kid) return { ok: true, jwk };
+  }
+  return { ok: false, state: "invalid", reason: "unknown_kid" };
 }
 
 async function verifySignature(
@@ -328,7 +368,7 @@ function exitCodeFor(state: LicenseState): 0 | 1 {
   }
 }
 
-async function maybeOnline(options: LicenseStatusOptions, token: string): Promise<{ status: LicenseOnlineStatus } | undefined> {
+async function maybeOnline(options: LicenseStatusOptions, token: string): Promise<LicenseOnline | undefined> {
   if (options.online !== true) return undefined;
   if (token.length > MAX_TOKEN_LENGTH) return { status: "unavailable" };
   const fetchImpl = options.fetchImpl ?? globalThis.fetch;
@@ -352,29 +392,42 @@ async function maybeOnline(options: LicenseStatusOptions, token: string): Promis
     } catch {
       return { status: "unavailable" };
     }
-    return { status: readOnlineStatus(body) };
+    return readOnline(body);
   } catch {
     return { status: "unavailable" };
   }
 }
 
-function readOnlineStatus(body: unknown): LicenseOnlineStatus {
-  if (!body || typeof body !== "object" || Array.isArray(body)) return "unavailable";
-  const status = (body as { status?: unknown }).status;
+function readOnline(body: unknown): LicenseOnline {
+  if (!body || typeof body !== "object" || Array.isArray(body)) return { status: "unavailable" };
+  const record = body as Record<string, unknown>;
+  const status = onlineStatus(record.status);
+  if (!status) return { status: "unavailable" };
+  const online: LicenseOnline = { status };
+  if (typeof record.valid === "boolean") online.valid = record.valid;
+  if (typeof record.plan === "string") online.plan = record.plan;
+  if (typeof record.email === "string") online.email = record.email;
+  if (typeof record.company === "string") online.company = record.company;
+  if (typeof record.expires === "string") online.expires = record.expires;
+  return online;
+}
+
+function onlineStatus(status: unknown): Exclude<LicenseOnlineStatus, "unavailable"> | undefined {
   switch (status) {
     case "active":
     case "past_due":
     case "canceled":
+    case "unknown":
       return status;
     default:
-      return "unavailable";
+      return undefined;
   }
 }
 
 function finish(
   status: LicenseStatus,
   requested: boolean,
-  online: { status: LicenseOnlineStatus } | undefined,
+  online: LicenseOnline | undefined,
 ): LicenseStatus {
   if (!requested || !online) return status;
   return {
@@ -389,6 +442,7 @@ function onlineSuffix(status: LicenseOnlineStatus): string {
     case "active":
     case "past_due":
     case "canceled":
+    case "unknown":
       return ` · ${status}`;
     case "unavailable":
       return " · online status unavailable";
