@@ -309,6 +309,12 @@ Paste the public JWK from `npm run keypair` in the landing repo into `LICENSE_PU
 
 AGPL-3.0, plus the free [Community license](COMMUNITY_LICENSE.md) for a qualifying organization, plus a paid commercial license at $499/month or $4,990/year. See [Licenses](#licenses) and [COMMERCIAL_LICENSE.md](COMMERCIAL_LICENSE.md).
 
+Users of this repository receive it under the AGPL. Contributions are also licensed to the maintainer under the individual [Contributor License Agreement](CLA.md), which is a draft pending attorney review. See [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## Security
+
+Report a vulnerability in private: [SECURITY.md](SECURITY.md).
+
 ## Layout
 
 - `packages/core` (`mergeclause-core`) parses `.docx` and PDF, aligns clauses, tags the diff, lints the playbook, writes the three-way OOXML merge, and stores `.mergeclause`.
