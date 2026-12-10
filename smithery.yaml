@@ -1,0 +1,15 @@
+# Historical Smithery stdio manifest. Checked 2026-12-10: smithery.ai says the
+# MCP proxy, CLI, accounts, and API shut down on 2026-10-31. The site is now a
+# curated directory under Arcade, and the old docs URLs 404. This file is the
+# start command for any indexer that still reads smithery.yaml. Do not submit
+# it. See docs/launch/mcp-directories.md.
+startCommand:
+  type: stdio
+  configSchema:
+    type: object
+    properties: {}
+  commandFunction: |-
+    (config) => ({
+      command: "npx",
+      args: ["-y", "mergeclause-mcp"]
+    })

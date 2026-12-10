@@ -1,0 +1,17 @@
+version: 1
+locked_clauses:
+  - id: governing-law
+    match: "governed by"
+    must_contain: "State of Delaware"
+numeric_caps:
+  - id: liability-months
+    match: "liability"
+    max: 12
+    unit: months
+undefined_capitalized_terms: true
+dangling_cross_references: true
+term_allowlist:
+  - Vendor
+  - State
+  - Delaware
+  - New York

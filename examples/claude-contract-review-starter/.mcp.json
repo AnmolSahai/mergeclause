@@ -1,0 +1,15 @@
+{
+  "mcpServers": {
+    "mergeclause": {
+      "type": "http",
+      "url": "https://mcp.mergeclause.com/mcp",
+      "headers": {
+        "Authorization": "Bearer mc_live_REPLACE_ME"
+      }
+    },
+    "mergeclause-local": {
+      "command": "npx",
+      "args": ["-y", "mergeclause-mcp"]
+    }
+  }
+}
