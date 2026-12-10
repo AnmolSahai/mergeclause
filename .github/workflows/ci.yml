@@ -1,7 +1,11 @@
 name: mergeclause
 
 on:
+  # Feature branches are covered by pull_request. Running this matrix on push
+  # as well queues a second pair of macOS jobs, and GitHub cancels the ones
+  # that never get a runner.
   push:
+    branches: [main]
   pull_request:
 
 jobs:
