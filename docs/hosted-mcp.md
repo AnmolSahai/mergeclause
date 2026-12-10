@@ -241,7 +241,7 @@ The default Workers Builds API token includes Workers Scripts and KV. It does no
 
 `secrets.required` lists `HOSTED_BILLING_SECRET`. Wrangler refuses `wrangler deploy` while that secret is absent. If Worker `mergeclause-mcp` does not exist yet, the secret cannot be stored first: `wrangler secret put` needs the Worker. The first deploy fails unless that command also passes `--secrets-file` (a file of `NAME=value` lines that is not committed). After the Worker exists, a later deploy still fails until the secret is stored on it. Workers Builds does not prompt. Set the secret with a one-time `--secrets-file` deploy, or remove it from `secrets.required`, deploy, then add the secret in the dashboard (Settings > Variables and Secrets). This repository does not contain the value. Once the secret is on the Worker, later deploys inherit it.
 
-Use a paid Workers plan. A real merge is larger than the free 10 ms CPU budget.
+The Cloudflare account is on Workers Paid. `wrangler.hosted.jsonc` sets `limits.cpu_ms` to 60000 and `WORKERS_PAID_CPU` to `true`, so a Common Paper merge runs instead of stopping at the free-budget gate. Removing `WORKERS_PAID_CPU` turns that gate back on: merges are refused, and a file over 2,048 bytes is refused before it is parsed.
 
 `HOSTED_RESOURCE` is the plain variable `https://mcp.mergeclause.com/mcp`. It is the OAuth resource identifier and must match the URL clients enter. Change it only if the hostname changes, and enter that same URL in the client.
 

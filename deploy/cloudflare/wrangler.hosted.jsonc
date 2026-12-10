@@ -9,8 +9,8 @@
   },
   "vars": {
     "HOSTED": "true",
-    "HOSTED_RESOURCE": "https://mcp.mergeclause.com/mcp"
-    // On Workers Paid, add "WORKERS_PAID_CPU": "true" and uncomment limits below.
+    "HOSTED_RESOURCE": "https://mcp.mergeclause.com/mcp",
+    "WORKERS_PAID_CPU": "true"
   },
   // Official production resources. Forks replace both ids; see docs/hosted-mcp.md.
   "d1_databases": [
@@ -32,10 +32,10 @@
     "required": ["HOSTED_BILLING_SECRET"]
   },
   "routes": [{ "pattern": "mcp.mergeclause.com", "custom_domain": true }],
-  // Leave limits.cpu_ms unset so `wrangler deploy` succeeds on the free plan and on Workers Paid.
-  // Free CPU stays 10 ms. Paid CPU stays the platform default of 30 seconds.
-  // On Workers Paid, uncomment the next line and set vars.WORKERS_PAID_CPU to "true":
-  // "limits": { "cpu_ms": 60000 },
+  // Workers Paid. 60s covers a Common Paper merge. The free plan rejects this field.
+  "limits": {
+    "cpu_ms": 60000
+  },
   "observability": {
     "enabled": true,
     "logs": { "enabled": true, "head_sampling_rate": 1 },
