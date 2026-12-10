@@ -11,19 +11,20 @@
     "HOSTED": "true",
     "HOSTED_RESOURCE": "https://mcp.mergeclause.com/mcp"
   },
-  // Placeholder ids. Replace both before the first deploy. Commands are in docs/hosted-mcp.md.
+  // Official production resources. Forks replace both ids; see docs/hosted-mcp.md.
   "d1_databases": [
     {
       "binding": "HOSTED_DB",
       "database_name": "mergeclause-hosted",
-      "database_id": "00000000-0000-4000-8000-000000000001",
+      "database_id": "408ba74f-a1da-4c23-92d2-73d16c346fa5",
       "migrations_dir": "migrations"
     }
   ],
   "kv_namespaces": [
     {
       "binding": "OAUTH_KV",
-      "id": "00000000000000000000000000000000"
+      // Namespace title: mergeclause-oauth
+      "id": "d7e30dc9b56f4902a91e17cd355f47bf"
     }
   ],
   "secrets": {
