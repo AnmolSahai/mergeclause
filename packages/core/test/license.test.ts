@@ -282,15 +282,29 @@ describe("commercial license", () => {
     });
   });
 
-  it("ships the placeholder instead of a real signing key", () => {
-    expect(LICENSE_PUBLIC_KEYS[DEFAULT_LICENSE_KEY_ID]).toEqual({
+  it("ships a real Ed25519 public key and its thumbprint", async () => {
+    const shipped = LICENSE_PUBLIC_KEYS[DEFAULT_LICENSE_KEY_ID];
+    expect(shipped).toEqual({
       kty: "OKP",
       crv: "Ed25519",
-      x: LICENSE_PUBLIC_KEY_PLACEHOLDER,
+      x: "xb9pBSbqhdY8LAwewOdUYl5YyUWjmN9ijJcnFJ2PfVw",
     });
-    expect(defaultX).not.toBe(LICENSE_PUBLIC_KEY_PLACEHOLDER);
+    expect(shipped?.x).not.toBe(LICENSE_PUBLIC_KEY_PLACEHOLDER);
+    const thumbprint = "bKl4XEmK7Suk8LGcHCyX0fhd_UFs0dPqOuFCCNUPBIY";
+    expect(await signingKeyId(shipped?.x ?? "")).toBe(thumbprint);
+    expect(Object.keys(LICENSE_PUBLIC_KEYS)).toEqual([DEFAULT_LICENSE_KEY_ID]);
+    expect(defaultX).not.toBe(shipped?.x);
+    expect(rotatedX).not.toBe(shipped?.x);
     expect(Object.values(LICENSE_PUBLIC_KEYS).map((jwk) => jwk.x)).not.toContain(defaultX);
     expect(Object.values(LICENSE_PUBLIC_KEYS).map((jwk) => jwk.x)).not.toContain(rotatedX);
+
+    const token = await signLicense(defaultPrivate, { ...payload, kid: thumbprint });
+    const selected = await licenseStatus({ key: token, env: {}, home: emptyHome, now: NOW });
+    expect(selected).toMatchObject({
+      state: "invalid",
+      reason: "bad_signature",
+      exitCode: 1,
+    });
   });
 
   it("POSTs the key for subscription status and stays quiet when offline", async () => {

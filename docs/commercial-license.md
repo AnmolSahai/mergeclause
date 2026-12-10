@@ -76,8 +76,10 @@ The MCP tool `license_status` is read-only and offline. It does not take argumen
 
 ## Public key
 
-Paste the public JWK here, and only here: `LICENSE_PUBLIC_KEYS` in `packages/core/src/license-keys.ts`.
+The production public key lives here, and only here: `LICENSE_PUBLIC_KEYS` in `packages/core/src/license-keys.ts`.
 
-Generate it in [AnmolSahai/mergeclause-landing](https://github.com/AnmolSahai/mergeclause-landing) with `npm run keypair`. Paste the printed `{ "kty": "OKP", "crv": "Ed25519", "x": "..." }` over the `default` entry. `GET /api/license/public-key` returns the same JWK plus `kid`. You do not copy `kid` into the map key: a token whose `kid` is that thumbprint matches the pasted `x`. Add another JWK when the signing key rotates, and keep the previous one so tokens already issued still verify.
+The `default` entry is the Ed25519 JWK `{"kty":"OKP","crv":"Ed25519","x":"xb9pBSbqhdY8LAwewOdUYl5YyUWjmN9ijJcnFJ2PfVw"}`. Its RFC 7638 thumbprint, `base64url(SHA-256)` of `{"crv":"Ed25519","kty":"OKP","x":"xb9pBSbqhdY8LAwewOdUYl5YyUWjmN9ijJcnFJ2PfVw"}`, is `bKl4XEmK7Suk8LGcHCyX0fhd_UFs0dPqOuFCCNUPBIY`. The map key stays `default`. A token with no `kid` uses that entry. A token whose `kid` is that thumbprint matches the same `x`. `GET /api/license/public-key` on the landing site returns the same JWK plus `kid`. You do not copy `kid` into the map key.
 
-While `x` is `LICENSE_PUBLIC_KEY_PLACEHOLDER`, a present key reports `license verification not configured` and the command exits 0. The test `ships the placeholder instead of a real signing key` in `packages/core/test/license.test.ts` asserts that placeholder. Update the test when you paste the real JWK. Do not commit a test keypair as the production key. Tests generate a throwaway keypair in memory.
+When the signing key rotates, add the new JWK and keep the old one so tokens already issued still verify. Generate the next key in [AnmolSahai/mergeclause-landing](https://github.com/AnmolSahai/mergeclause-landing) with `npm run keypair`.
+
+A map whose only `x` values are `LICENSE_PUBLIC_KEY_PLACEHOLDER` still reports `license verification not configured` and exits 0. The shipped map is not that placeholder. The test `ships a real Ed25519 public key and its thumbprint` in `packages/core/test/license.test.ts` asserts the production `x` and that thumbprint. Do not commit a test keypair as the production key. Tests generate a throwaway keypair in memory.

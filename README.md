@@ -303,7 +303,7 @@ mergeclause license --online
 
 Library callers use `licenseStatus()` from `mergeclause-core`. The MCP tool `license_status` is the same check, offline and read-only.
 
-Paste the public JWK from `npm run keypair` in the landing repo into `LICENSE_PUBLIC_KEYS` in [`packages/core/src/license-keys.ts`](packages/core/src/license-keys.ts). Until that placeholder is replaced, a present key reports `license verification not configured`. Details are in [docs/commercial-license.md](docs/commercial-license.md).
+The production public key is the `default` entry in [`packages/core/src/license-keys.ts`](packages/core/src/license-keys.ts). Its RFC 7638 thumbprint is `bKl4XEmK7Suk8LGcHCyX0fhd_UFs0dPqOuFCCNUPBIY`. A token with no `kid` uses that entry. A token `kid` equal to the thumbprint of `x` matches the same key. Details are in [docs/commercial-license.md](docs/commercial-license.md).
 
 ## License
 

@@ -38,13 +38,14 @@ describe("mergeclause license", () => {
     });
   });
 
-  it("does not fail a present key while verification is not configured", async () => {
+  it("rejects a present key that does not verify", async () => {
     await isolateConfig();
     process.env.MERGECLAUSE_LICENSE = "not-a-real-key";
     const captured = capture();
     const code = await main(["license", "verify"], captured.io);
-    expect(code).toBe(0);
-    expect(captured.out).toBe("license verification not configured\n");
+    expect(code).toBe(1);
+    expect(captured.out).toBe("Invalid or expired license key\n");
+    expect(captured.err).toBe("");
   });
 
   it("does not phone home unless --online is set", async () => {
@@ -61,17 +62,18 @@ describe("mergeclause license", () => {
 
     const offline = capture();
     const offlineCode = await main(["license"], offline.io);
-    expect(offlineCode).toBe(0);
+    expect(offlineCode).toBe(1);
     expect(calls).toBe(0);
-    expect(offline.out).toBe("license verification not configured\n");
+    expect(offline.out).toBe("Invalid or expired license key\n");
+    expect(offline.err).toBe("");
 
     const online = capture();
     const onlineCode = await main(["license", "--online", "--json"], online.io);
-    expect(onlineCode).toBe(0);
+    expect(onlineCode).toBe(1);
     expect(calls).toBe(1);
     const parsed = JSON.parse(online.out) as { message: string; exitCode: number; online: { status: string } };
-    expect(parsed.exitCode).toBe(0);
-    expect(parsed.message).toBe("license verification not configured · canceled");
+    expect(parsed.exitCode).toBe(1);
+    expect(parsed.message).toBe("Invalid or expired license key · canceled");
     expect(parsed.online.status).toBe("canceled");
   });
 
