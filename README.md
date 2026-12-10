@@ -17,7 +17,7 @@
 </p>
 
 <p align="center">
-  <img alt="Terminal recording. A three-way merge of case 07 prints 1 conflict and exits 2. A semantic diff of case 02 then tags SILENT_EDIT, NUMERIC_MUTATION, and NEGATION_FLIP." src="docs/demo.gif" width="880">
+  <img alt="Terminal recording. A three-way merge prints Conflict 1: 2. Liability (path 2) and exits 2. A semantic diff then tags SILENT_EDIT, NUMERIC_MUTATION, and NEGATION_FLIP." src="docs/demo.gif" width="880">
 </p>
 
 <p align="center">
@@ -41,7 +41,7 @@
 | --- | --- |
 | Merge | `mergeclause merge` writes `w:ins` / `w:del` into a copy of the base `.docx`. |
 | Semantic diff | `mergeclause diff --semantic` compares `.docx` and PDF and drops formatting noise. |
-| Conflict resolve | An overlap stays base text, writes one comment, and exits 2. `doc_resolve_conflict` re-runs that merge as `left`, `right`, or `base`. |
+| Conflict resolve | An overlap stays base text and exits 2. The comment starts `Conflict 1: both sides edited 2. Liability.` The CLI prints `Conflict 1: 2. Liability (path 2)`. `doc_resolve_conflict` re-runs that merge as `left`, `right`, or `base`. |
 | Playbook lint | `mergeclause check --rules playbook.yaml` exits 0 or 1. |
 | MCP | Local `mergeclause-mcp`, or the hosted server at `https://mcp.mergeclause.com/mcp`. |
 
@@ -107,7 +107,7 @@ The check never blocks or changes a command. No key is normal AGPL use.
 | --- | --- | --- |
 | [AGPLv3](LICENSE) | Free | Open source. Comply with the AGPL. |
 | [Community](COMMUNITY_LICENSE.md) | Free | Under $1M annual gross revenue, 5 or fewer developers, not a government entity, and not more than $3M raised. Exactly $3M still qualifies. Get a key at [mergeclause.com](https://mergeclause.com). |
-| [Commercial](COMMERCIAL_LICENSE.md) | [$499/month](https://buy.stripe.com/6oUeVd08GfKScUL16n0gw03) or [$4,990/year](https://buy.stripe.com/dRm3cv9Jg56e5sjg1h0gw04) | Everyone else who wants those commercial rights. No time-limited free trial. |
+| [Commercial](COMMERCIAL_LICENSE.md) | [$499/month](https://buy.stripe.com/6oUeVd08GfKScUL16n0gw03) or [$4,990/year](https://buy.stripe.com/dRm3cv9Jg56e5sjg1h0gw04) | Everyone else who wants those commercial rights. No time-limited free trial. Questions: [hello@mergeclause.com](mailto:hello@mergeclause.com). |
 
 <details>
 <summary>From a checkout, before npm publish</summary>
@@ -144,4 +144,4 @@ The same three commands, Docker, Cloudflare, the torture cases, and the license-
 
 ## Security
 
-Report a vulnerability in private: [SECURITY.md](SECURITY.md).
+Report a vulnerability in private: [SECURITY.md](SECURITY.md). If that form is unavailable, email [hello@mergeclause.com](mailto:hello@mergeclause.com) and say that it is a security report.

@@ -23,7 +23,20 @@ describe("mcp", () => {
     const listed = await client.listTools();
     expect(listed.tools.map((tool) => tool.name).sort()).toEqual([...TOOL_NAMES].sort());
     const licenseTool = listed.tools.find((tool) => tool.name === "license_status");
-    expect(licenseTool?.annotations).toMatchObject({ readOnlyHint: true, openWorldHint: false });
+    expect(licenseTool?.annotations).toMatchObject({
+      title: "License status",
+      readOnlyHint: true,
+      destructiveHint: false,
+      openWorldHint: false,
+    });
+    expect(listed.tools.map((tool) => [tool.name, tool.annotations?.title, tool.annotations?.readOnlyHint, tool.annotations?.destructiveHint]).sort()).toEqual([
+      ["doc_clause_blame", "Clause blame", true, false],
+      ["doc_lint_playbook", "Playbook lint", true, false],
+      ["doc_resolve_conflict", "Resolve conflict", false, false],
+      ["doc_semantic_diff", "Semantic diff", true, false],
+      ["doc_three_way_merge", "Three-way merge", false, false],
+      ["license_status", "License status", true, false],
+    ]);
     const result = await client.callTool({
       name: "doc_semantic_diff",
       arguments: {

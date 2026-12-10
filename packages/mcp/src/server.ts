@@ -32,6 +32,7 @@ export function createServer(): McpServer {
     "doc_semantic_diff",
     {
       description: "Semantically diff two .docx or .pdf contracts. Formatting and renumbering noise is suppressed.",
+      annotations: { title: "Semantic diff", readOnlyHint: true, destructiveHint: false },
       inputSchema: {
         leftPath: z.string().describe("Path to the left .docx or .pdf"),
         rightPath: z.string().describe("Path to the right .docx or .pdf"),
@@ -47,6 +48,7 @@ export function createServer(): McpServer {
     "doc_three_way_merge",
     {
       description: "Three-way merge base, left, and right .docx files into native tracked changes. Overlaps become margin comments.",
+      annotations: { title: "Three-way merge", readOnlyHint: false, destructiveHint: false },
       inputSchema: {
         basePath: z.string(),
         leftPath: z.string(),
@@ -75,6 +77,7 @@ export function createServer(): McpServer {
     "doc_resolve_conflict",
     {
       description: "Re-run a three-way merge with explicit left, right, or base choices for conflict ids.",
+      annotations: { title: "Resolve conflict", readOnlyHint: false, destructiveHint: false },
       inputSchema: {
         basePath: z.string(),
         leftPath: z.string(),
@@ -107,6 +110,7 @@ export function createServer(): McpServer {
     "doc_lint_playbook",
     {
       description: "Lint a .docx or .pdf contract against a YAML playbook. Exit-style status is included in the JSON.",
+      annotations: { title: "Playbook lint", readOnlyHint: true, destructiveHint: false },
       inputSchema: {
         docPath: z.string(),
         rulesPath: z.string(),
@@ -127,6 +131,7 @@ export function createServer(): McpServer {
     "doc_clause_blame",
     {
       description: "Blame each clause in a file stored in a .mergeclause repository.",
+      annotations: { title: "Clause blame", readOnlyHint: true, destructiveHint: false },
       inputSchema: {
         repoPath: z.string(),
         filePath: z.string(),
@@ -144,7 +149,7 @@ export function createServer(): McpServer {
       description:
         "Read the local Community or commercial license. Offline and read-only. Does not phone home, and does not change AGPL behavior.",
       inputSchema: {},
-      annotations: { readOnlyHint: true, openWorldHint: false },
+      annotations: { title: "License status", readOnlyHint: true, destructiveHint: false, openWorldHint: false },
     },
     async () => {
       const status = await licenseStatus();

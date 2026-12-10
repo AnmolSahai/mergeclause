@@ -35,11 +35,13 @@ A TypeScript CLI, library, and MCP server for engineers at legal AI and CLM comp
 
 The figure is one measured merge, not case 01. It uses the case 01 tax and privacy sentences and, on the liability clause, the case 07 overlap (eighteen months versus six). That run printed `1 conflict(s)` and exited 2. Case 01 by itself is `0 conflict(s)`, exit 0.
 
-Tax Counsel's tracked change deletes `taxes.` and inserts `taxes, except sales taxes which Customer shall pay.` Privacy Counsel inserts `the CCPA and `. Clause 5 is left as the base sentence. The comment author is `mergeclause`, and the comment text is:
+Tax Counsel's tracked change deletes `taxes.` and inserts `taxes, except sales taxes which Customer shall pay.` Privacy Counsel inserts `the CCPA and `. The overlapping liability sentence stays as the base text. The comment author is `mergeclause`. A conflict comment now names the clause by its heading, not by the internal path alone. Case 07, which is the same liability overlap, prints:
 
 ```text
-Conflict 1: both sides edited 5. Tax Counsel proposed: 5. Liability. Liability shall not exceed eighteen (18) months of fees. Privacy Counsel proposed: 5. Liability. Liability shall not exceed six (6) months of fees.
+Conflict 1: 2. Liability (path 2)
 ```
+
+The margin comment starts `Conflict 1: both sides edited 2. Liability.`
 
 <img alt="LibreOffice rendering of the merged document. The tax sentence shows a deletion and an insertion. The privacy sentence shows an insertion of the CCPA and." src="../assets/merged-tracked-changes.png">
 

@@ -54,4 +54,16 @@ Word user name: `Privacy Counsel`. Track Changes: on. Start again from the unmod
 
 Save as `reviewer-b.docx` from Word.
 
-The Pilot length is the overlap: `30 days` against `90 days`, both replacing `3 months` in the same cell. A three-way merge of `base.docx`, `reviewer-a.docx`, and `reviewer-b.docx` should keep that pilot phrase as the base text and write one conflict comment, and should take the non-overlapping edits as tracked changes. That merge is not committed here. The files the tests read are `left.docx` and `right.docx`, described in `LICENSE.md`.
+The Pilot length is the overlap: `30 days` against `90 days`, both replacing `3 months` in the same cell. A three-way merge of the committed `base.docx`, `left.docx`, and `right.docx` keeps that pilot sentence as the base text. The conflict label is a short quote of the base text, not the internal path `p19`. The comment starts:
+
+```text
+Conflict 1: both sides edited "Customer may access the Cloud Service for a limited [fill in…".
+```
+
+The CLI prints:
+
+```text
+Conflict 1: "Customer may access the Cloud Service for a limited [fill in…" (path p19)
+```
+
+Non-overlapping edits land as tracked changes. `left.docx` and `right.docx` are the files the tests read. They are described in `LICENSE.md`. A Word-saved pair from the script above is not committed.

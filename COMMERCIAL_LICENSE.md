@@ -23,4 +23,4 @@ The paid license is $499 per month or $4,990 per year.
 - $499/month: https://buy.stripe.com/6oUeVd08GfKScUL16n0gw03
 - $4,990/year: https://buy.stripe.com/dRm3cv9Jg56e5sjg1h0gw04
 
-This repository does not publish a contact email. Questions about a license go to the maintainer through https://github.com/AnmolSahai/mergeclause. A lost or rotated key is handled at https://mergeclause.com/manage.
+Questions about a license: hello@mergeclause.com. A lost or rotated key is handled at https://mergeclause.com/manage.

@@ -2,20 +2,19 @@ Output docs/demo.gif
 Set Shell bash
 Set FontFamily "JetBrains Mono"
 Set FontSize 13
-Set Width 1400
-Set Height 420
-Set Padding 16
+Set Width 1480
+Set Height 292
+Set Padding 10
 Set Theme "Catppuccin Mocha"
-Set TypingSpeed 8ms
+Set TypingSpeed 1ms
 Set Framerate 10
 
 Hide
-Type "export PS1='$ '" Enter
-Type "mkdir -p /tmp/mc-demo && clear" Enter
+Type "mkdir -p /tmp/mc-demo && cd torture-tests/fixtures/07-overlap-conflict && export PS1='$ ' && clear" Enter
+Type `pnpm exec mergeclause merge --base base.docx --left left.docx --right right.docx --out /tmp/m.docx --left-author "Tax Counsel" --right-author "Privacy Counsel"; echo exit:$?`
 Show
-
-Type `pnpm exec mergeclause merge --base torture-tests/fixtures/07-overlap-conflict/base.docx --left torture-tests/fixtures/07-overlap-conflict/left.docx --right torture-tests/fixtures/07-overlap-conflict/right.docx --out /tmp/mc-demo/merged.docx --conflicts /tmp/mc-demo/conflicts.json --left-author "Tax Counsel" --right-author "Privacy Counsel"; echo exit:$?` Enter
-Sleep 3500ms
-
-Type `pnpm exec mergeclause diff torture-tests/fixtures/02-sneaky-pdf-return/msa.docx torture-tests/fixtures/02-sneaky-pdf-return/return.pdf --semantic; echo exit:$?` Enter
-Sleep 22s
+Sleep 1500ms
+Enter
+Sleep 3s
+Type `cd ../02-sneaky-pdf-return && pnpm exec mergeclause diff msa.docx return.pdf --semantic; echo exit:$?` Enter
+Sleep 8s

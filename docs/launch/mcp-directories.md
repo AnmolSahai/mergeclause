@@ -34,6 +34,7 @@ mergeclause merges two edited Word contracts into native tracked changes, diffs 
 | npm | `mergeclause-mcp` (stdio). Also `mergeclause` and `mergeclause-core`. Not on npm until launch. |
 | Tools | `usage`, `doc_semantic_diff`, `doc_three_way_merge`, `doc_resolve_conflict`, `doc_lint_playbook` |
 | Auth | `Authorization: Bearer mc_live_...`, or OAuth |
+| Support | hello@mergeclause.com |
 
 ## Official MCP registry
 
@@ -182,14 +183,16 @@ Paste-ready listing fields:
 | One-liner | Three-way merge, semantic diff, and playbook lint for Word and PDF contracts. |
 | Description | mergeclause merges two edited Word contracts into native tracked changes, diffs a .docx against a PDF, and lints a YAML playbook. The hosted server does not store contracts. Document bytes are discarded after the request. Free tier: 50 tool calls per UTC month. $19/month for 1,000. Sign in with OAuth, or send an mc_live_ bearer key. |
 | Documentation | https://github.com/AnmolSahai/mergeclause/blob/main/docs/hosted-mcp.md |
+| Support contact | hello@mergeclause.com |
+| Privacy policy | TODO. https://mergeclause.com/privacy returned HTTP 404 on 2026-12-10. Do not paste that URL until the page exists. |
 | Homepage | https://mergeclause.com |
 | Auth | OAuth required for the hosted server. The consent page takes the account's `mc_live_` key. Dynamic client registration and client ID metadata are enabled. |
 
-Do not submit until these are true. They were not true on 2026-12-10:
+Still to do before submitting:
 
-- Every tool needs a `title` and a `readOnlyHint` or `destructiveHint`. `usage` is marked read-only. `doc_semantic_diff`, `doc_three_way_merge`, `doc_resolve_conflict`, and `doc_lint_playbook` in `deploy/cloudflare/src/mcp.ts` do not set `title` or those hints. The portal flags tools that are missing them.
-- The portal asks for a privacy policy URL. This repository does not contain one. What the server stores is written in `docs/hosted-mcp.md` under "What is stored". Put that on https://mergeclause.com before submission. Do not invent a URL.
-- The portal asks for a support contact. This repository does not publish a contact email. Use a real address the maintainer reads. Do not invent one.
+- Tool annotations are in the source. `usage`, `doc_semantic_diff`, `doc_three_way_merge`, `doc_resolve_conflict`, and `doc_lint_playbook` each have a `title`, `readOnlyHint`, and `destructiveHint` in `deploy/cloudflare/src/mcp.ts`. They are marked read-only because the Worker returns a result and does not store the contract. The local server marks `doc_three_way_merge` and `doc_resolve_conflict` `readOnlyHint: false` because they write an output file. Deploy that build, then re-list the tools from the live server before submitting.
+- Privacy policy URL: TODO. `https://mergeclause.com/privacy` returned HTTP 404 on 2026-12-10 (with and without the trailing slash). Do not submit that URL until the page exists. What the server stores is written in `docs/hosted-mcp.md` under "What is stored".
+- Support contact: hello@mergeclause.com
 - An icon is required. Use the wordmark in `assets/`. Export a PNG. Do not submit an SVG unless the form accepts it.
 - Test each hosted tool from Claude, or with MCP Inspector, before the Test & launch step. Do not paste the `mc_live_` key into the portal.
 - The directory policy asks for a standard testing account. Have one ready if a reviewer emails. Do not commit the key.
