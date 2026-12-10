@@ -73,7 +73,7 @@ export function mergeCommentModels(input: {
   };
 }
 
-function commentKey(comment: { author: string; text: string }): string {
+export function commentKey(comment: { author: string; text: string }): string {
   return `${comment.author}\n${comment.text.replace(/\s+/g, " ").trim()}`;
 }
 

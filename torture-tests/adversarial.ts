@@ -75,6 +75,7 @@ export async function adversarialCases(): Promise<AdversarialCase[]> {
       left: [p("00000F01", "Keep this.")],
       right: [p("00000F01", "Keep this."), p("00000F02", t("Delete this paragraph."))],
     }),
+    await referencedPartsCase(authors),
     await textCase("21-cjk", authors, ["Left Counsel"], true, false, {
       base: [p("00001001", "供应商应当在三十日内交付完整的系统。")],
       left: [p("00001001", "供应商应当在十五日内交付完整的系统。")],
@@ -176,6 +177,10 @@ async function fieldsCase(): Promise<AdversarialCase> {
     p("00000C03", `${sdt}${t(" signs.")}`),
     p("00000C04", custom),
     p("00000C05", t("Plain ending.")),
+    p(
+      "00000C06",
+      `<w:bookmarkStart w:id="1" w:name="bookmark"/><w:r><w:t>Section 1</w:t></w:r><w:bookmarkEnd w:id="1"/>`,
+    ),
   ].join("");
   const leftBody = baseBody
     .replace("See ", "Read ")
@@ -330,12 +335,69 @@ async function addStory(file: DocxFile, path: string, text: string, footnote = f
     file.setText("[Content_Types].xml", types.replace("</Types>", `<Override PartName="${partName}" ContentType="${contentType}"/></Types>`));
   }
   const rels = (await file.text("word/_rels/document.xml.rels")) ?? "";
-  if (!rels.includes(`Target="${path.replace("word/", "")}"`)) {
+  const target = path.replace("word/", "");
+  let relId = new RegExp(`Id="(rId\\d+)" Type="${relType}" Target="${target}"`).exec(rels)?.[1];
+  if (!relId) {
     const ids = [...rels.matchAll(/Id="rId(\d+)"/g)].map((match) => Number(match[1]));
     const next = Math.max(0, ...ids) + 1;
+    relId = `rId${next}`;
     file.setText(
       "word/_rels/document.xml.rels",
-      rels.replace("</Relationships>", `<Relationship Id="rId${next}" Type="${relType}" Target="${path.replace("word/", "")}"/></Relationships>`),
+      rels.replace("</Relationships>", `<Relationship Id="${relId}" Type="${relType}" Target="${target}"/></Relationships>`),
     );
   }
+  let document = (await file.text("word/document.xml")) ?? "";
+  if (footnote) {
+    if (!document.includes("<w:footnoteReference")) {
+      const run = `<w:r><w:rPr><w:rStyle w:val="FootnoteReference"/></w:rPr><w:footnoteReference w:id="1"/></w:r>`;
+      document = document.replace("</w:p>", `${run}</w:p>`);
+    }
+  } else {
+    const tag = path.includes("footer") ? "w:footerReference" : "w:headerReference";
+    if (!document.includes(`<${tag}`)) {
+      const ref = `<${tag} w:type="default" r:id="${relId}"/>`;
+      // sectPr children are ordered: headerReference, then footerReference, then pgSz.
+      if (tag === "w:footerReference" && /<w:headerReference\b[^>]*\/>/.test(document)) {
+        document = document.replace(/(<w:headerReference\b[^>]*\/>)/, `$1${ref}`);
+      } else {
+        document = document.replace("<w:sectPr>", `<w:sectPr>${ref}`);
+      }
+    }
+  }
+  file.setText("word/document.xml", document);
+}
+
+async function referencedPartsCase(authors: { leftAuthor: string; rightAuthor: string }): Promise<AdversarialCase> {
+  const mark = `<w:bookmarkStart w:id="3" w:name="bookmark"/><w:r><w:t>Section 1</w:t></w:r><w:bookmarkEnd w:id="3"/>`;
+  const ref = [
+    `<w:r><w:t xml:space="preserve">See </w:t></w:r>`,
+    `<w:r><w:fldChar w:fldCharType="begin"/></w:r>`,
+    `<w:r><w:instrText xml:space="preserve"> REF bookmark </w:instrText></w:r>`,
+    `<w:r><w:fldChar w:fldCharType="separate"/></w:r>`,
+    `<w:r><w:t>Section 1</w:t></w:r>`,
+    `<w:r><w:fldChar w:fldCharType="end"/></w:r>`,
+  ].join("");
+  const body = (second: string, third: string): string =>
+    [p("00001201", `${mark}${ref}`), p("00001202", t(second)), p("00001203", t(third))].join("");
+  const base = await bodyDoc(body("Body stays.", "Tail stays."));
+  const left = await bodyDoc(body("Body changed.", "Tail stays."));
+  const right = await bodyDoc(body("Body stays.", "Tail changed."));
+  await addStory(base, "word/header1.xml", "Header fee.");
+  await addStory(left, "word/header1.xml", "Header fee changed.");
+  await addStory(right, "word/header1.xml", "Header fee.");
+  await addStory(base, "word/footer1.xml", "Footer page.");
+  await addStory(left, "word/footer1.xml", "Footer page.");
+  await addStory(right, "word/footer1.xml", "Footer page.");
+  await addStory(base, "word/footnotes.xml", "Footnote text.", true);
+  await addStory(left, "word/footnotes.xml", "Footnote text.", true);
+  await addStory(right, "word/footnotes.xml", "Footnote text changed.", true);
+  return {
+    name: "21-referenced-parts",
+    base: await base.toBuffer(),
+    left: await left.toBuffer(),
+    right: await right.toBuffer(),
+    ...authors,
+    expectAuthors: [authors.leftAuthor, authors.rightAuthor],
+    expectTrackedChanges: true,
+  };
 }

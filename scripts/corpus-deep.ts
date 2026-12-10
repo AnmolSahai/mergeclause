@@ -7,6 +7,7 @@ import { mergeDocuments } from "../packages/core/src/merge/three-way.ts";
 import { listRevisionReport, plainDocumentText, traceClauses, writeRevisedCopy } from "../packages/core/src/merge/revisions.ts";
 import { rewriteParagraphText } from "../packages/core/src/merge/run-edit.ts";
 import { DocxFile } from "../packages/core/src/ooxml/docx-file.ts";
+import { auditPackageReferences } from "../packages/core/src/ooxml/package-refs.ts";
 import { sliceParagraphs, spliceParagraphs } from "../packages/core/src/ooxml/paragraphs.ts";
 import { parseDocxBuffer, type ParsedDocx } from "../packages/core/src/parsers/docx-parser.ts";
 
@@ -31,6 +32,7 @@ interface SourceReport {
   wrong: number;
   ok: number;
   notes: string[];
+  referenceHits: string[];
 }
 
 async function main(): Promise<void> {
@@ -41,7 +43,18 @@ async function main(): Promise<void> {
   const manifest = JSON.parse(await readFile(join(process.cwd(), "corpus/manifest.json"), "utf8")) as { sources: Source[] };
   const reports: SourceReport[] = [];
   for (const source of manifest.sources) {
-    const report: SourceReport = { id: source.id, files: 0, skipped: 0, inputInvalid: 0, crash: 0, invalidOutput: 0, wrong: 0, ok: 0, notes: [] };
+    const report: SourceReport = {
+      id: source.id,
+      files: 0,
+      skipped: 0,
+      inputInvalid: 0,
+      crash: 0,
+      invalidOutput: 0,
+      wrong: 0,
+      ok: 0,
+      notes: [],
+      referenceHits: [],
+    };
     const paths: string[] = [];
     for (const url of source.files ?? []) {
       const name = `${source.id}-${paths.length}.docx`;
@@ -66,7 +79,7 @@ async function main(): Promise<void> {
       try {
         const baseBytes = new Uint8Array(await readFile(path));
         const base = await parseDocxBuffer(baseBytes);
-        const outcome = await exercise(base, path);
+        const outcome = await exercise(base, path, report.referenceHits);
         if (outcome === "ok") report.ok += 1;
         else if (outcome === "wrong") report.wrong += 1;
         else if (outcome === "invalid") report.invalidOutput += 1;
@@ -86,7 +99,7 @@ async function main(): Promise<void> {
   await writeFile(join(OUT, "report.json"), `${JSON.stringify({ reports }, null, 2)}\n`);
 }
 
-async function exercise(base: ParsedDocx, path: string): Promise<"ok" | "wrong" | "invalid"> {
+async function exercise(base: ParsedDocx, path: string, referenceHits: string[]): Promise<"ok" | "wrong" | "invalid"> {
   const document = (await base.file.text("word/document.xml")) ?? "";
   const slices = sliceParagraphs(document);
   const body = slices
@@ -140,6 +153,12 @@ async function exercise(base: ParsedDocx, path: string): Promise<"ok" | "wrong" 
   await writeRevisedCopy(outPath, rejectedPath, "reject");
   const rejectedAgain = join(OUT, `rej2-${path.slice(path.lastIndexOf("/") + 1)}`);
   await writeRevisedCopy(rejectedPath, rejectedAgain, "reject");
+  const fileName = path.slice(path.lastIndexOf("/") + 1);
+  const referenceIssues = await auditPackageReferences(out.file, [base.file, left.file, right.file]);
+  const inherited = new Set(await auditPackageReferences(base.file));
+  for (const issue of referenceIssues) {
+    referenceHits.push(`${inherited.has(issue) ? "inherited" : "introduced"} ${fileName}: ${issue}`);
+  }
   const issues = traceClauses(base.ast.clauses, left.ast.clauses, right.ast.clauses, out.ast.clauses);
   const before = await plainDocumentText(path, "rejected");
   const after = await plainDocumentText(outPath, "rejected");

@@ -207,7 +207,7 @@ function commentBase(): DocxBuildInput {
 
 function commentLeft(): DocxBuildInput {
   const paragraphs = commentClauses("5. Taxes. Each party bears its own taxes, except sales taxes which Customer shall pay.").map(
-    (paragraph) => (paragraph.paraId === "00000021" ? { ...paragraph, commentIds: ["0"] } : { ...paragraph, commentIds: [] }),
+    (paragraph) => (paragraph.paraId === "00000025" ? { ...paragraph, commentIds: ["0"] } : { ...paragraph, commentIds: [] }),
   );
   return {
     paragraphs,

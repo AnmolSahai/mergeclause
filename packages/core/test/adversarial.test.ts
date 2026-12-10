@@ -7,6 +7,7 @@ import { diffText } from "../src/diff/token-diff.js";
 import { semanticDiff } from "../src/diff/semantic.js";
 import { mergeDocuments } from "../src/merge/three-way.js";
 import { plainDocumentText, traceClauses, transformXml } from "../src/merge/revisions.js";
+import { auditPackageReferences } from "../src/ooxml/package-refs.js";
 import { extractParagraphPlainText } from "../src/ooxml/paragraphs.js";
 import { parseDocxBuffer, type ParsedDocx } from "../src/parsers/docx-parser.js";
 import { main } from "../../cli/src/index.js";
@@ -141,7 +142,39 @@ describe("adversarial corpus", () => {
     expect(extractParagraphPlainText(header).accepted).toContain("Header fee changed");
     expect(footer).toContain("Footer page.");
     expect(extractParagraphPlainText(notes).accepted).toContain("Footnote text changed");
+    expect(document).toContain("<w:headerReference");
+    expect(document).toContain("<w:footerReference");
+    expect(document).toContain("<w:footnoteReference");
+    expect(document).toContain('<w:bookmarkStart w:id="1" w:name="bookmark"/>');
+    expect(document).toContain('<w:bookmarkEnd w:id="1"/>');
+    expect(document.match(/<w:fldChar\b[^>]*w:fldCharType="end"/g)).toHaveLength(1);
+    const accepted = transformXml(document, "accept");
+    const rejected = transformXml(document, "reject");
+    expect(accepted.match(/<w:fldChar\b[^>]*w:fldCharType="end"/g)).toHaveLength(1);
+    expect(rejected.match(/<w:fldChar\b[^>]*w:fldCharType="begin"/g)).toHaveLength(1);
+    expect(accepted).toContain("<w:drawing");
+    expect(accepted).toContain("<w:sdt");
+    expect(rejected).toContain("<w:drawing");
+    expect(rejected).toContain("<w:sdt");
+    expect(merged.result.warnings).toContain("output contains w:customXml; Word will strip the wrapper and keep the contents");
     expect(merged.result.warnings.join("\n")).not.toMatch(/abort|corrupt/i);
+    expect(await auditPackageReferences(merged.out.file, await sides("18-fields-parts"))).toEqual([]);
+  });
+
+  it("keeps referenced headers, footers, footnotes, and a bookmark target", async () => {
+    const merged = await run("21-referenced-parts");
+    const document = (await merged.out.file.text("word/document.xml")) ?? "";
+    expect(document).toContain("<w:headerReference");
+    expect(document).toContain("<w:footerReference");
+    expect(document).toContain("<w:footnoteReference");
+    expect(document).toContain('w:name="bookmark"');
+    expect(extractParagraphPlainText((await merged.out.file.text("word/header1.xml")) ?? "").accepted).toContain(
+      "Header fee changed",
+    );
+    expect(extractParagraphPlainText((await merged.out.file.text("word/footnotes.xml")) ?? "").accepted).toContain(
+      "Footnote text changed",
+    );
+    expect(await auditPackageReferences(merged.out.file, await sides("21-referenced-parts"))).toEqual([]);
   });
 
   it("edits table cells without deleting the wrong paragraph or a new row's neighbors", async () => {
@@ -291,6 +324,17 @@ async function run(name: string): Promise<{ result: Awaited<ReturnType<typeof me
     date: DATE,
   });
   return { result, out: await parseDocxBuffer(result.docx) };
+}
+
+async function sides(name: string): Promise<[ParsedDocx["file"], ParsedDocx["file"], ParsedDocx["file"]]> {
+  const item = cases.find((entry) => entry.name === name);
+  if (!item) throw new Error(`missing ${name}`);
+  const [base, left, right] = await Promise.all([
+    parseDocxBuffer(item.base),
+    parseDocxBuffer(item.left),
+    parseDocxBuffer(item.right),
+  ]);
+  return [base.file, left.file, right.file];
 }
 
 async function xmlOf(doc: ParsedDocx): Promise<string> {

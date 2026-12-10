@@ -279,7 +279,7 @@ The hosted server does not store contracts. Document bytes are read to answer th
 | `01-parallel-tax-privacy` | Tax and privacy edits both land as tracked changes under the requested authors. Services, fees, liability, and governing law stay byte-identical to base. No conflicts. |
 | `02-sneaky-pdf-return` | The liability clause is `SILENT_EDIT`, `NUMERIC_MUTATION`, and `NEGATION_FLIP` (12 months to 3 months, `not` removed). Services, fees, and term are not legal changes. The header, footer, page numbers, `fi` ligature, and soft hyphen are not edits. |
 | `03-broken-cross-refs` | The renamed defined term is `DEFINED_TERM_DRIFT`. `Section 1.3` dangles. `Section 2.1` now points at a different clause. Renumbered and moved clauses with the same body are suppressed. |
-| `04-comments-both-sides` | The base comment survives. Both sides also used comment id 0, and both comments are kept under new ids. `commentsExtended` and `people` contain every author. Untouched paragraphs stay byte-identical. |
+| `04-comments-both-sides` | The base comment survives on governing law. Tax Counsel's comment stays on the taxes clause, and Privacy Counsel's comment stays on the privacy clause, including the text span each covered. Both sides also used comment id 0, and both comments are kept under new ids. `commentsExtended` and `people` contain every author. Untouched paragraphs stay byte-identical. |
 | `05-nested-numbering` | `1.1(a)(ii)` keeps its numbering. The `R&D <core>` edit is escaped. The other numbered paragraphs stay byte-identical. |
 | `06-preexisting-tracked-change` | The paragraph that already had revision ids 1 and 2 stays byte-identical. The notice edit uses ids 3 and 4. |
 | `07-overlap-conflict` | Exit condition is a conflict. The base liability sentence stays. A margin comment quotes both proposals. Resolving id `1` to `left` applies the left text and clears the conflict. |
@@ -297,6 +297,8 @@ pnpm run bench:02
 ### Word compatibility
 
 CI does not run Microsoft Word. `pnpm run word-gate` validates each merged `.docx` with the Open XML SDK (`DocumentFormat.OpenXml` 3.2.0), round-trips it through LibreOffice Writer, and greps the LibreOffice PDF export log for an annotation bounding-box warning. A green gate means the package validates and LibreOffice could reopen the redlines. It does not mean Word accepted the file. Microsoft Word has not opened these files. CI uploads `torture-tests/out/merged/*.docx` for that check.
+
+If the merged package contains `w:customXml`, mergeclause adds a warning to stderr and to `conflicts.json` under `warnings`: Word will strip the wrapper and keep the contents. Word removed custom XML markup after the 2009 i4i ruling. The warning is not a merge failure, and the text inside the wrapper stays in the document.
 
 ## Where mergeclause fits
 

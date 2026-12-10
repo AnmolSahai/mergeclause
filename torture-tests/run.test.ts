@@ -13,9 +13,11 @@ import {
   mergeDocuments,
   mergeFiles,
   parseDocx,
+  transformXml,
   readLog,
   parseDocxBuffer,
   semanticDiffFiles,
+  sliceParagraphs,
 } from "mergeclause-core";
 import { generateAll } from "./generate.ts";
 
@@ -133,9 +135,26 @@ describe("04 comments on both sides", () => {
     expect(people).toContain("Privacy Counsel");
     expect(extended.match(/w15:commentEx/g)?.length).toBe(3);
     expect(await auditMerged(out.file)).toEqual([]);
+    expect(paragraphXml(out.ast, "00000021")).toBe(paragraphXml(base.ast, "00000021"));
     expect(paragraphXml(out.ast, "00000023")).toBe(paragraphXml(base.ast, "00000023"));
     expect(paragraphXml(out.ast, "00000024")).toBe(paragraphXml(base.ast, "00000024"));
     expect(documentXml).toContain("sales taxes");
+    const taxId = /<w:comment\b[^>]*w:id="([^"]+)"[^>]*w:author="Tax Counsel"/.exec(commentsXml)?.[1] ?? "";
+    const tax = paragraphXml(out.ast, "00000025");
+    expect(tax.indexOf(`commentRangeStart w:id="${taxId}"`)).toBeGreaterThan(-1);
+    expect(tax.indexOf(`commentRangeStart w:id="${taxId}"`)).toBeLessThan(tax.indexOf("5. Taxes"));
+    expect(tax.indexOf("sales taxes")).toBeLessThan(tax.indexOf(`commentRangeEnd w:id="${taxId}"`));
+    expect(tax).not.toContain("Fees are");
+    const accepted = transformXml(documentXml, "accept");
+    const rejected = transformXml(documentXml, "reject");
+    expect(extractParagraphPlainText(paragraphById(accepted, "00000025")).accepted).toContain("sales taxes");
+    expect(extractParagraphPlainText(paragraphById(rejected, "00000025")).accepted).toBe(
+      "5. Taxes. Each party bears its own taxes.",
+    );
+    expect(paragraphById(accepted, "00000025")).toContain(`commentRangeStart w:id="${taxId}"`);
+    expect(paragraphById(rejected, "00000025")).toContain(`commentRangeStart w:id="${taxId}"`);
+    expect(paragraphById(accepted, "00000021")).not.toContain("commentRangeStart");
+    expect(paragraphById(rejected, "00000021")).not.toContain("commentRangeStart");
   });
 });
 
@@ -384,6 +403,12 @@ function paragraphOccurrences(
     out.set(`${clause.paraId}#${n}`, clause);
   }
   return out;
+}
+
+function paragraphById(xml: string, paraId: string): string {
+  const slice = sliceParagraphs(xml).find((paragraph) => paragraph.paraId === paraId);
+  if (!slice) throw new Error(`missing paragraph ${paraId}`);
+  return slice.xml;
 }
 
 function paragraphXml(ast: { clauses: Array<{ paraId?: string; rawXml?: string }> }, paraId: string): string {
