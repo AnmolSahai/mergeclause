@@ -7,7 +7,7 @@ description: Review the sample vendor MSA in this folder with mergeclause. Use w
 
 This folder is a sample. The contracts are synthetic. They are not a customer's paper.
 
-Use `mergeclause-local` when the `.docx` files are on disk. Its tools take file paths. Use the hosted `mergeclause` server when the only connection is `https://mcp.mergeclause.com/mcp`. That server takes base64 bytes and file names, not paths. It does not store the documents.
+Use `mergeclause-local` when the `.docx` files are on disk. Its tools take file paths. Use the hosted `mergeclause` server when the only connection is `https://mcp.mergeclause.com/mcp`. That server takes base64 bytes and file names, not paths. The Free plan may store documents. The Hosted plan ($19/month) has no data storage.
 
 ## When to use which tool
 

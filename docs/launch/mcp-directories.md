@@ -181,7 +181,7 @@ Paste-ready listing fields:
 | URL | `https://mcp.mergeclause.com/mcp` |
 | Name | mergeclause |
 | One-liner | Three-way merge, semantic diff, and playbook lint for Word and PDF contracts. |
-| Description | mergeclause merges two edited Word contracts into native tracked changes, diffs a .docx against a PDF, and lints a YAML playbook. The hosted server does not store contracts. Document bytes are discarded after the request. Free tier: 50 tool calls per UTC month. $19/month for 1,000. Sign in with OAuth, or send an mc_live_ bearer key. |
+| Description | mergeclause merges two edited Word contracts into native tracked changes, diffs a .docx against a PDF, and lints a YAML playbook. The Free plan may store documents. The Hosted plan ($19/month) has no data storage. Free tier: 50 tool calls per UTC month. $19/month for 1,000. Sign in with OAuth, or send an mc_live_ bearer key. |
 | Documentation | https://github.com/AnmolSahai/mergeclause/blob/main/docs/hosted-mcp.md |
 | Support contact | hello@mergeclause.com |
 | Privacy policy | TODO. https://mergeclause.com/privacy returned HTTP 404 on 2026-12-10. Do not paste that URL until the page exists. |
