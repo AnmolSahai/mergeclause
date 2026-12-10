@@ -29,7 +29,7 @@ The hosted database stores the account email, a SHA-256 hash of each API key (th
 
 At the cap the call is not run. The response is a tool result with `isError: true` and the text `Monthly tool-call limit reached (used/limit on the plan for YYYY-MM)`. `X-Mergeclause-Calls-Remaining` is `0`. Under the cap, that header is the number left after the call.
 
-`usage` returns the plan, the limit, the used count, the remaining count, the `YYYY-MM` month, and the UTC instant the count resets.
+`usage` returns the plan, the limit, the used count, the remaining count, the `YYYY-MM` month, and the UTC instant the count resets. `POST /internal/usage` returns that same snapshot for an email. It does not increment the count. The request is in the billing contract below.
 
 `active`, `trialing`, and `past_due` use the paid cap. `canceled`, `unpaid`, `incomplete`, `incomplete_expired`, `paused`, and any other status use the free cap. A `customer.subscription.deleted` event is stored as `canceled`.
 
@@ -157,7 +157,39 @@ Content-Type: application/json
 { "email": "person@example.com" }
 ```
 
-`201` includes `apiKey`. `409` and `{ "error": "account_exists", "accountId", "plan", "limit" }` means the person already has an account. Lost keys use `POST /internal/api-keys` with the same body and the same bearer secret; the old keys stop working.
+`201` includes `apiKey`. `409` and `{ "error": "account_exists", "accountId", "plan", "limit" }` means the person already has an account. Lost keys use `POST /internal/api-keys` with the same body and the same bearer secret; the old keys stop working. There is no second rotate route.
+
+The landing `/manage` page reads the current month with:
+
+```http
+POST https://mcp.mergeclause.com/internal/usage
+Authorization: Bearer <HOSTED_BILLING_SECRET>
+Content-Type: application/json
+
+{ "email": "person@example.com" }
+```
+
+The email is trimmed and lowercased, the same way the other internal routes do. The handler reads `usage_monthly` for the current UTC month and does not insert or increment a row. `used` and `remaining` match `X-Mergeclause-Calls-Remaining` on a request that is not a counted tool call, such as `tools/list` or the `usage` tool. A counted `tools/call` lowers that header by one because it reserves the call first. This route does not.
+
+A 200 body:
+
+```json
+{
+  "accountId": "acct_...",
+  "email": "person@example.com",
+  "plan": "free",
+  "limit": 50,
+  "used": 12,
+  "remaining": 38,
+  "month": "2026-12",
+  "resets": "2027-01-01T00:00:00.000Z",
+  "stripeStatus": null
+}
+```
+
+`plan` is `free` or `paid`. `limit` is 50 or 1000. `month` is `YYYY-MM`. `resets` is the first instant of the next UTC month. `stripeStatus` is the stored subscription status, or `null` when the account has none. Counts from the previous or next month are not included.
+
+`404` and `{ "error": "account_not_found" }` means that email has no hosted account. `401` and `{ "error": "unauthorized" }` means the bearer secret is missing or wrong. `400` means the body is not JSON, or the email cannot be used. This route does not return an API key and does not change the plan.
 
 These routes are not for the browser. The billing secret stays on the two Workers.
 

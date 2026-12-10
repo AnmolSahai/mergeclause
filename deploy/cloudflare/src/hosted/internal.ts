@@ -10,6 +10,7 @@ import {
   type BillingInput,
 } from "./accounts.js";
 import { asRecord, json } from "./http.js";
+import { readUsage } from "./meter.js";
 import { isStripeStatus } from "./plan.js";
 
 const MAX_BODY = 16 * 1024;
@@ -26,6 +27,8 @@ export async function handleInternal(request: Request, env: HostedEnv, path: str
       return createFreeAccount(env.HOSTED_DB, parsed, now);
     case "/internal/api-keys":
       return rotateKey(env.HOSTED_DB, parsed, now);
+    case "/internal/usage":
+      return reportUsage(env.HOSTED_DB, parsed, now);
     case "/internal/billing":
       return bill(env.HOSTED_DB, parsed, now);
     default:
@@ -49,6 +52,23 @@ async function createFreeAccount(db: D1Database, body: unknown, now: Date): Prom
   if (existing) return json({ error: "account_exists", ...publicAccount(existing) }, 409);
   const created = await createAccount(db, email, "free", now);
   return json({ ...publicAccount(created.account), apiKey: created.apiKey }, 201);
+}
+
+async function reportUsage(db: D1Database, body: unknown, now: Date): Promise<Response> {
+  const record = asRecord(body);
+  const email = parseEmail(record?.email);
+  if (!email) return json({ error: "invalid_request", field: "email" }, 400);
+  const account = await getAccountByEmail(db, email);
+  if (!account) return json({ error: "account_not_found" }, 404);
+  const usage = await readUsage(db, account, now);
+  return json({
+    ...publicAccount(account),
+    used: usage.used,
+    remaining: usage.remaining,
+    month: usage.month,
+    resets: usage.resets,
+    stripeStatus: account.stripeStatus,
+  });
 }
 
 async function rotateKey(db: D1Database, body: unknown, now: Date): Promise<Response> {
