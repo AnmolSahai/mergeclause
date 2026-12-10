@@ -11,6 +11,39 @@ export interface ParaSlice {
 
 const OPEN_P = /<w:p(?=[\s>/])/g;
 
+export type ParagraphSlot = "body" | "table" | "sdt" | "customXml";
+
+/** Structural slot of each paragraph, in the same order as sliceParagraphs. */
+export function paragraphSlots(xml: string): ParagraphSlot[] {
+  const slots: ParagraphSlot[] = [];
+  const stack: ParagraphSlot[] = [];
+  const tokens = xml.match(/<!--[\s\S]*?-->|<\/[A-Za-z0-9:]+>|<[^>]+>/g) ?? [];
+  const openers: Record<string, ParagraphSlot> = { "w:tbl": "table", "w:sdt": "sdt", "w:customXml": "customXml" };
+  for (const token of tokens) {
+    if (token.startsWith("<!--")) continue;
+    const name = /^<\/?([A-Za-z0-9:]+)/.exec(token)?.[1];
+    if (!name) continue;
+    const closing = token.startsWith("</");
+    const selfClosing = /\/>\s*$/.test(token);
+    if (closing) {
+      const slot = openers[name];
+      if (slot) {
+        const index = stack.lastIndexOf(slot);
+        if (index >= 0) stack.splice(index, 1);
+      }
+      continue;
+    }
+    if (name === "w:p" && !selfClosing) {
+      if (stack.includes("table")) slots.push("table");
+      else if (stack.includes("customXml")) slots.push("customXml");
+      else if (stack.includes("sdt")) slots.push("sdt");
+      else slots.push("body");
+    }
+    if (!selfClosing && openers[name]) stack.push(openers[name]);
+  }
+  return slots;
+}
+
 export function sliceParagraphs(xml: string): ParaSlice[] {
   const slices: ParaSlice[] = [];
   OPEN_P.lastIndex = 0;
@@ -132,7 +165,7 @@ export function extractParagraphPlainText(xml: string): { accepted: string; hasT
   for (const token of tokens) {
     if (!token.startsWith("<")) {
       const inText = stack.includes("w:t") || stack.includes("w:delText");
-      if (inText && !stack.includes("w:del")) accepted += decodeXmlLocal(token);
+      if (inText && !stack.includes("w:del") && !stack.includes("w:moveFrom")) accepted += decodeXmlLocal(token);
       continue;
     }
     if (token.startsWith("<!--") || token.startsWith("<![")) continue;
@@ -145,9 +178,10 @@ export function extractParagraphPlainText(xml: string): { accepted: string; hasT
     }
     const name = /^<([A-Za-z0-9:]+)/.exec(token)?.[1];
     if (!name) continue;
-    if (name === "w:ins" || name === "w:del") hasTrackedChanges = true;
+    if (name === "w:ins" || name === "w:del" || name === "w:moveFrom" || name === "w:moveTo") hasTrackedChanges = true;
     const selfClosing = /\/>\s*$/.test(token);
-    if ((name === "w:tab" || name === "w:br" || name === "w:cr") && !stack.includes("w:del")) {
+    const movedAway = stack.includes("w:moveFrom");
+    if ((name === "w:tab" || name === "w:br" || name === "w:cr") && !stack.includes("w:del") && !movedAway) {
       accepted += name === "w:tab" ? "\t" : "\n";
     }
     if (!selfClosing) stack.push(name);

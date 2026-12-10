@@ -39,9 +39,12 @@
 
 | | What you get |
 | --- | --- |
-| Merge | `mergeclause merge` writes `w:ins` / `w:del` into a copy of the base `.docx`. |
+| Merge | `mergeclause merge` writes `w:ins` / `w:del` into a copy of the base `.docx`. Same-sentence overlaps stay a conflict. Different sentences in one paragraph merge. |
 | Semantic diff | `mergeclause diff --semantic` compares `.docx` and PDF and drops formatting noise. |
 | Conflict resolve | An overlap stays base text and exits 2. The comment starts `Conflict 1: both sides edited 2. Liability.` The CLI prints `Conflict 1: 2. Liability (path 2)`. `doc_resolve_conflict` re-runs that merge as `left`, `right`, or `base`. |
+| Redline text | `mergeclause text --accepted` or `--rejected` prints the document as if every revision were accepted or rejected. |
+| Revisions | `mergeclause revisions --json` lists author, date, type, and location. `accept` and `reject` write a new file, for every author or one `--author`. |
+| Trace | `mergeclause trace` reports accepted text that did not come from base, left, or right. |
 | Playbook lint | `mergeclause check --rules playbook.yaml` exits 0 or 1. |
 | MCP | Local `mergeclause-mcp`, or the hosted server at `https://mcp.mergeclause.com/mcp`. |
 

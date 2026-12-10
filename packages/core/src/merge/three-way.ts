@@ -21,7 +21,11 @@ import {
   type CommentDraft,
 } from "./comments.js";
 import { insertedParagraph, revisionRuns, rewriteDocument, wrapAnchors, type ParagraphPiece } from "./ooxml-writer.js";
-import { rewriteParagraphText } from "./run-edit.js";
+import { applyParagraphHunks, rewriteParagraphText } from "./run-edit.js";
+import { planSentenceMerge, type AttributedHunk } from "./sentence-merge.js";
+import { mergeStoryParts } from "./stories.js";
+import { applyTablePlan, planTableRows } from "./tables.js";
+import { collectRevisionIds, stampPlaceholderIds } from "../ooxml/revision-ids.js";
 
 export interface MergeConflict {
   id: string;
@@ -41,6 +45,7 @@ export interface MergeConflict {
 export interface MergeResult {
   docx: Uint8Array;
   conflicts: MergeConflict[];
+  warnings: string[];
   untouchedParaIds: string[];
   revisionIds: number[];
   revisionIdsMonotonic: boolean;
@@ -57,7 +62,16 @@ export interface MergeInput {
   resolutions?: Record<string, ResolutionChoice>;
 }
 
-type RowStatus = "unchanged" | "left" | "right" | "both-same" | "deleted-left" | "deleted-right" | "deleted-both" | "conflict";
+type RowStatus =
+  | "unchanged"
+  | "left"
+  | "right"
+  | "both-same"
+  | "deleted-left"
+  | "deleted-right"
+  | "deleted-both"
+  | "merged"
+  | "conflict";
 
 interface SideView {
   byBase: Map<string, Clause>;
@@ -71,6 +85,7 @@ interface Row {
   conflictId?: string;
   leftDeleted: boolean;
   rightDeleted: boolean;
+  hunks?: AttributedHunk[];
 }
 
 type InsertPlan =
@@ -106,7 +121,10 @@ export async function mergeFiles(options: {
   await writeFile(options.outPath, result.docx);
   const conflictsPath = options.conflictsPath ?? "conflicts.json";
   await mkdir(dirname(conflictsPath), { recursive: true });
-  await writeFile(conflictsPath, `${JSON.stringify({ conflicts: result.conflicts }, null, 2)}\n`);
+  await writeFile(
+    conflictsPath,
+    `${JSON.stringify({ conflicts: result.conflicts, warnings: result.warnings }, null, 2)}\n`,
+  );
   return result;
 }
 
@@ -114,9 +132,22 @@ export async function mergeDocuments(input: MergeInput): Promise<MergeResult> {
   const leftAuthor = input.leftAuthor ?? "Left";
   const rightAuthor = input.rightAuthor ?? "Right";
   const date = wordDate(input.date ?? new Date().toISOString());
+  const warnings: string[] = [];
+  const [baseXml, leftXml, rightXml] = await Promise.all([
+    input.base.file.text("word/document.xml"),
+    input.left.file.text("word/document.xml"),
+    input.right.file.text("word/document.xml"),
+  ]);
+  if (!baseXml) throw new MergeclauseError("base docx is missing word/document.xml", 3, "invalid");
+  const tables = planTableRows(baseXml, leftXml ?? baseXml, rightXml ?? baseXml);
+  warnings.push(...tables.warnings);
   const leftView = mapSide(input.base.ast.clauses, input.left.ast.clauses);
   const rightView = mapSide(input.base.ast.clauses, input.right.ast.clauses);
+  filterInserts(leftView, tables.skipParaIds);
+  filterInserts(rightView, tables.skipParaIds);
   const rows = input.base.ast.clauses.map((clause) => classifyRow(clause, leftView, rightView));
+  refineRows(rows, leftView, rightView, leftAuthor, rightAuthor);
+  warnUnsupported(rows, leftView, rightView, warnings);
   let conflictCounter = 1;
   for (const row of rows) {
     if (row.status === "conflict") {
@@ -188,7 +219,7 @@ export async function mergeDocuments(input: MergeInput): Promise<MergeResult> {
   for (const row of rows) {
     const paraId = row.base.paraId;
     const extraIds = paraId ? (newCommentsByPara.get(paraId) ?? []) : [];
-    const piece = renderRow(row, leftView, rightView, leftAuthor, rightAuthor, date, extraIds);
+    const piece = renderRow(row, leftView, rightView, leftAuthor, rightAuthor, date, extraIds, warnings);
     pieces.push({ anchor: row.base.index, ...piece });
     if (piece.frozen && paraId) untouchedParaIds.push(paraId);
     for (const plan of insertPlans.get(row.base.id) ?? []) {
@@ -197,11 +228,26 @@ export async function mergeDocuments(input: MergeInput): Promise<MergeResult> {
     }
   }
 
-  const documentXml = await input.base.file.text("word/document.xml");
-  if (!documentXml) throw new MergeclauseError("base docx is missing word/document.xml", 3, "invalid");
-  const rewritten = rewriteDocument(documentXml, pieces);
+  const rewritten = rewriteDocument(baseXml, pieces);
+  let documentXml = applyTablePlan(rewritten.documentXml, tables, leftAuthor, rightAuthor, date);
+  const reserved = new Set(collectRevisionIds(documentXml));
+  documentXml = stampPlaceholderIds(documentXml, reserved);
+  const revisionIds = collectRevisionIds(documentXml);
+  if (new Set(revisionIds).size !== revisionIds.length) {
+    throw new MergeclauseError("merge produced duplicate w:ins/w:del ids", 3, "invalid");
+  }
   const file = await DocxFile.fromBuffer(await input.base.file.toBuffer());
-  file.setText("word/document.xml", rewritten.documentXml);
+  file.setText("word/document.xml", documentXml);
+  warnings.push(
+    ...(await mergeStoryParts({
+      base: file,
+      left: input.left.file,
+      right: input.right.file,
+      leftAuthor,
+      rightAuthor,
+      date,
+    })),
+  );
   if (mergedComments.comments.length > 0) {
     file.setText("word/comments.xml", renderCommentsXml(mergedComments.comments));
     file.setText("word/commentsExtended.xml", renderCommentsExtendedXml(mergedComments.comments));
@@ -215,11 +261,50 @@ export async function mergeDocuments(input: MergeInput): Promise<MergeResult> {
   return {
     docx: await file.toBuffer(),
     conflicts,
+    warnings,
     untouchedParaIds,
-    revisionIds: rewritten.revisionIds,
-    revisionIdsMonotonic: rewritten.monotonic,
+    revisionIds,
+    revisionIdsMonotonic: rewritten.monotonic && isMonotonic(revisionIds),
     commentIds: mergedComments.comments.map((comment) => comment.id),
   };
+}
+
+function isMonotonic(ids: readonly number[]): boolean {
+  for (let index = 1; index < ids.length; index += 1) {
+    if ((ids[index] ?? 0) <= (ids[index - 1] ?? 0)) return false;
+  }
+  return true;
+}
+
+function filterInserts(view: SideView, skip: ReadonlySet<string>): void {
+  view.inserts = view.inserts.filter((item) => !item.clause.paraId || !skip.has(item.clause.paraId));
+}
+
+function warnUnsupported(rows: readonly Row[], left: SideView, right: SideView, warnings: string[]): void {
+  for (const row of rows) {
+    const raw = row.base.rawXml ?? "";
+    if (!/<m:oMath\b|<w:altChunk\b|<w:subDoc\b/.test(raw)) continue;
+    const leftRaw = left.byBase.get(row.base.id)?.rawXml;
+    const rightRaw = right.byBase.get(row.base.id)?.rawXml;
+    if ((leftRaw && leftRaw !== raw) || (rightRaw && rightRaw !== raw)) {
+      warnings.push(`unsupported content in ${row.base.path}; left unchanged`);
+    }
+  }
+}
+
+function refineRows(rows: Row[], left: SideView, right: SideView, leftAuthor: string, rightAuthor: string): void {
+  for (const row of rows) {
+    if (row.status !== "conflict" || row.leftDeleted || row.rightDeleted) continue;
+    const leftText = left.byBase.get(row.base.id)?.text ?? "";
+    const rightText = right.byBase.get(row.base.id)?.text ?? "";
+    const plan = planSentenceMerge(row.base.text, leftText, rightText, leftAuthor, rightAuthor);
+    if (!plan.conflict) {
+      row.status = "merged";
+      row.hunks = plan.hunks;
+      continue;
+    }
+    if (plan.hasEdits) row.hunks = plan.hunks;
+  }
 }
 
 function mapSide(base: readonly Clause[], side: readonly Clause[]): SideView {
@@ -338,10 +423,16 @@ function renderRow(
   rightAuthor: string,
   date: string,
   extraCommentIds: readonly string[],
+  warnings: string[],
 ): { xml: string; frozen: boolean } {
   const original = row.base.rawXml;
   if (!original) throw new MergeclauseError(`base clause ${row.base.path} has no source XML`, 3, "invalid");
   if (row.status === "unchanged" && extraCommentIds.length === 0) return { xml: original, frozen: true };
+  if ((row.status === "merged" || row.status === "conflict") && row.hunks) {
+    const applied = applyParagraphHunks(original, row.hunks, leftAuthor, date);
+    warnings.push(...applied.warnings);
+    return { xml: addCommentAnchors(applied.xml, extraCommentIds), frozen: false };
+  }
   if (row.status === "unchanged" || row.status === "conflict") {
     return { xml: addCommentAnchors(original, extraCommentIds), frozen: false };
   }
@@ -367,6 +458,8 @@ function chosenClause(row: Row, left: SideView, right: SideView): Clause | undef
     case "right":
     case "deleted-right":
       return right.byBase.get(row.base.id);
+    case "merged":
+      return left.byBase.get(row.base.id);
     case "unchanged":
     case "conflict":
       return row.base;
@@ -389,13 +482,13 @@ function renderInsert(
   if (plan.type === "conflict") {
     const ids = commentsByPara.get(plan.paraId) ?? [];
     const inner = wrapAnchors(revisionRuns([{ op: "equal", text: " " }], PRODUCT_TITLE, date), ids);
-    return { anchor: "lead", xml: insertedParagraph(plan.paraId, inner), frozen: false };
+    return { anchor: "lead", xml: insertedParagraph(plan.paraId, inner, { author: PRODUCT_TITLE, date }), frozen: false };
   }
   const author = plan.author === "left" ? leftAuthor : rightAuthor;
   const anchorIds = plan.clause.paraId ? (commentsByPara.get(plan.clause.paraId) ?? []) : [];
   const inner = wrapAnchors(revisionRuns([{ op: "insert", text: plan.clause.text }], author, date), anchorIds);
   if (plan.clause.paraId) commentsByPara.set(paraId, anchorIds);
-  return { anchor: "lead", xml: insertedParagraph(paraId, inner), frozen: false };
+  return { anchor: "lead", xml: insertedParagraph(paraId, inner, { author, date }), frozen: false };
 }
 
 function allocateParaId(used: Set<string>): string {

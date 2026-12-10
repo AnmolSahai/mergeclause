@@ -63,6 +63,8 @@ export const ClauseSchema = z.object({
   crossRefs: z.array(CrossRefSchema),
   definitions: z.array(DefinitionSchema),
   source: z.enum(["docx", "pdf"]),
+  /** body, table, content control, or custom XML. Omitted for PDF. */
+  slot: z.enum(["body", "table", "sdt", "customXml"]).optional(),
   /** Exact outer XML of the source paragraph. Present for docx, omitted for pdf and stored snapshots. */
   rawXml: z.string().optional(),
 });

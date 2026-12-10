@@ -19,8 +19,12 @@ import {
   lintFile,
   licenseStatus,
   mergeFiles,
+  plainDocumentText,
   readLog,
+  listRevisionReport,
   semanticDiffFiles,
+  traceFiles,
+  writeRevisedCopy,
 } from "mergeclause-core";
 import { serveHttp, serveStdio } from "mergeclause-mcp";
 
@@ -128,9 +132,78 @@ export async function main(argv: string[], io: Io = defaultIo): Promise<number> 
         io.stdout(`${result.conflicts.length} conflict(s) -> ${opts.out}\n`);
         const summary = formatMergeConflicts(result.conflicts);
         if (summary) io.stdout(`${summary}\n`);
+        for (const warning of result.warnings) io.stderr(`warning: ${warning}\n`);
         exitCode = conflictsExitCode(result);
       },
     );
+
+  program
+    .command("text")
+    .description("Print the accepted or rejected text of a redlined .docx")
+    .argument("<file>")
+    .option("--accepted", "text as if every revision were accepted")
+    .option("--rejected", "text as if every revision were rejected")
+    .action(async (file: string, opts: { accepted?: boolean; rejected?: boolean }) => {
+      if (opts.accepted === opts.rejected) {
+        throw new MergeclauseError("pass exactly one of --accepted or --rejected", 3, "usage");
+      }
+      const text = await plainDocumentText(file, opts.accepted ? "accepted" : "rejected");
+      io.stdout(`${text}\n`);
+    });
+
+  program
+    .command("revisions")
+    .description("List tracked changes with author, date, type, and location")
+    .argument("<file>")
+    .option("--json")
+    .action(async (file: string, opts: { json?: boolean }) => {
+      const report = await listRevisionReport(file);
+      if (opts.json) {
+        io.stdout(`${JSON.stringify(report, null, 2)}\n`);
+        return;
+      }
+      io.stdout(`${report.counts.total ?? 0} revision(s)\n`);
+      for (const revision of report.revisions) {
+        const where = revision.paraId ? ` para ${revision.paraId}` : "";
+        io.stdout(`${revision.type}\t${revision.author}\t${revision.date ?? ""}\t${revision.part}${where}\t${revision.text}\n`);
+      }
+    });
+
+  program
+    .command("accept")
+    .description("Accept every tracked change, or only those by one author")
+    .argument("<file>")
+    .requiredOption("--out <file>")
+    .option("--author <name>")
+    .action(async (file: string, opts: { out: string; author?: string }) => {
+      await writeRevisedCopy(file, opts.out, "accept", opts.author);
+      io.stdout(`accepted -> ${opts.out}\n`);
+    });
+
+  program
+    .command("reject")
+    .description("Reject every tracked change, or only those by one author")
+    .argument("<file>")
+    .requiredOption("--out <file>")
+    .option("--author <name>")
+    .action(async (file: string, opts: { out: string; author?: string }) => {
+      await writeRevisedCopy(file, opts.out, "reject", opts.author);
+      io.stdout(`rejected -> ${opts.out}\n`);
+    });
+
+  program
+    .command("trace")
+    .description("Report accepted text in a merge that is not traceable to base, left, or right")
+    .requiredOption("--base <file>")
+    .requiredOption("--left <file>")
+    .requiredOption("--right <file>")
+    .requiredOption("--merged <file>")
+    .option("--json")
+    .action(async (opts: { base: string; left: string; right: string; merged: string; json?: boolean }) => {
+      const issues = await traceFiles(opts.base, opts.left, opts.right, opts.merged);
+      io.stdout(opts.json ? `${JSON.stringify({ issues }, null, 2)}\n` : issues.map((issue) => `${issue.paraId ?? "?"} ${issue.reason}`).join("\n") + (issues.length ? "\n" : "no untraceable text\n"));
+      if (issues.length > 0) exitCode = 1;
+    });
 
   program
     .command("check")

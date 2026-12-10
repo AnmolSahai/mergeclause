@@ -18,7 +18,7 @@ The command is `npx mergeclause`, or `pnpm exec mergeclause` after `pnpm build` 
 - Clause history inside a repository: `mergeclause blame <file>`
 - Community or commercial license status, which does not block the other commands: `mergeclause license`
 
-MCP tool names: `doc_semantic_diff`, `doc_three_way_merge`, `doc_resolve_conflict`, `doc_lint_playbook`, `doc_clause_blame`, `license_status`. The server name is `mergeclause`. `license_status` is offline and read-only.
+MCP tool names: `doc_semantic_diff`, `doc_three_way_merge`, `doc_resolve_conflict`, `doc_lint_playbook`, `doc_clause_blame`, `doc_read_text`, `doc_list_revisions`, `doc_accept_revisions`, `doc_reject_revisions`, `doc_trace_merge`, `license_status`. The server name is `mergeclause`. `license_status`, `doc_read_text`, `doc_list_revisions`, and `doc_trace_merge` are read-only.
 
 ## How to read a semantic diff
 

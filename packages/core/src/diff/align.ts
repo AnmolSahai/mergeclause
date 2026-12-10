@@ -56,6 +56,8 @@ export function alignClauses(left: readonly Clause[], right: readonly Clause[]):
       const rightBody = canonicalCompareText(entry.clause.body);
       let score = jaccard(leftShingles, shinglesOf(entry.clause));
       if (leftBody === rightBody) score = 1;
+      else if (sharesPrefix(leftBody, rightBody)) score = Math.max(score, 0.85);
+      if (clause.slot && entry.clause.slot && clause.slot !== entry.clause.slot) continue;
       if (score >= MATCH_THRESHOLD) candidates.push({ leftIndex, rightIndex: entry.index, score });
     }
   });
@@ -85,7 +87,57 @@ export function alignClauses(left: readonly Clause[], right: readonly Clause[]):
   });
 
   pairs.sort((a, b) => alignmentIndex(a) - alignmentIndex(b) || (a.right?.index ?? 0) - (b.right?.index ?? 0));
+  assignMoves(pairs);
   return pairs;
+}
+
+/**
+ * A paragraph is moved only when its order among matched paragraphs changes.
+ * Inserting or deleting a neighbor shifts indexes and is not a move.
+ */
+function assignMoves(pairs: Alignment[]): void {
+  const matched = pairs.filter((pair) => pair.left && pair.right);
+  const ordered = [...matched].sort((a, b) => (a.left?.index ?? 0) - (b.left?.index ?? 0) || (a.right?.index ?? 0) - (b.right?.index ?? 0));
+  const keep = longestIncreasing(ordered.map((pair) => pair.right?.index ?? 0));
+  ordered.forEach((pair, index) => {
+    pair.moved = !keep.has(index);
+  });
+  for (const pair of pairs) {
+    if (!pair.left || !pair.right) pair.moved = false;
+  }
+}
+
+function longestIncreasing(values: readonly number[]): Set<number> {
+  const previous = new Array<number>(values.length).fill(-1);
+  const tails: number[] = [];
+  for (let index = 0; index < values.length; index += 1) {
+    let low = 0;
+    let high = tails.length;
+    while (low < high) {
+      const mid = (low + high) >> 1;
+      const tail = tails[mid] ?? 0;
+      if ((values[tail] ?? 0) < (values[index] ?? 0)) low = mid + 1;
+      else high = mid;
+    }
+    if (low > 0) previous[index] = tails[low - 1] ?? -1;
+    tails[low] = index;
+  }
+  const keep = new Set<number>();
+  let cursor = tails[tails.length - 1];
+  while (cursor !== undefined && cursor >= 0) {
+    keep.add(cursor);
+    const next = previous[cursor] ?? -1;
+    if (next < 0) break;
+    cursor = next;
+  }
+  return keep;
+}
+
+function sharesPrefix(left: string, right: string): boolean {
+  if (left.length < 8 || right.length < 8) return false;
+  const shorter = left.length < right.length ? left : right;
+  const longer = shorter === left ? right : left;
+  return longer.startsWith(shorter) && shorter.length / longer.length >= 0.45;
 }
 
 function alignmentIndex(alignment: Alignment): number {

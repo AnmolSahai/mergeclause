@@ -57,6 +57,19 @@ export {
 } from "./merge/three-way.js";
 export { auditCommentPackage, type CommentPackageParts } from "./merge/comments.js";
 export { rewriteParagraphText } from "./merge/run-edit.js";
+export {
+  listRevisionReport,
+  plainDocumentText,
+  traceClauses,
+  traceFiles,
+  transformXml,
+  writeRevisedCopy,
+  type RevisionRecord,
+  type RevisionReport,
+  type RevisionType,
+  type TraceIssue,
+} from "./merge/revisions.js";
+export { planSentenceMerge, splitSentences, type AttributedHunk, type SentencePlan } from "./merge/sentence-merge.js";
 export { blameFile, commitPaths, formatBlame, formatLog, initRepo, readLog, type BlameEntry, type LogEntry } from "./repo/history.js";
 export {
   DEFAULT_LICENSE_KEY_ID,

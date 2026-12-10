@@ -5,6 +5,7 @@ import { basename, join } from "node:path";
 import { auditCommentPackage } from "../packages/core/src/merge/comments.ts";
 import { parseDocx } from "../packages/core/src/parsers/docx-parser.ts";
 import { mergeFiles } from "../packages/core/src/merge/three-way.ts";
+import { writeAdversarial } from "../torture-tests/adversarial.ts";
 import { generateAll } from "../torture-tests/generate.ts";
 
 interface MergeSpec {
@@ -28,6 +29,7 @@ const roundTripDir = join(root, "roundtrip");
 await mkdir(mergedDir, { recursive: true });
 await mkdir(roundTripDir, { recursive: true });
 await generateAll(fixtures);
+const adversarial = await writeAdversarial(fixtures);
 
 const specs: MergeSpec[] = [
   {
@@ -78,6 +80,19 @@ const specs: MergeSpec[] = [
     expectComments: true,
   },
 ];
+
+for (const item of adversarial) {
+  specs.push({
+    name: item.name,
+    left: "left.docx",
+    right: "right.docx",
+    leftAuthor: item.leftAuthor,
+    rightAuthor: item.rightAuthor,
+    expectAuthors: item.expectAuthors,
+    expectTrackedChanges: item.expectTrackedChanges,
+    ...(item.expectComments ? { expectComments: true } : {}),
+  });
+}
 
 const outputs: string[] = [];
 const committed: MergeSpec[] = [

@@ -186,6 +186,25 @@ From a checkout, the MCP server is `node packages/cli/dist/index.js mcp`.
 
 </details>
 
+## Redline text, revisions, and trace
+
+Same-sentence edits that are not identical are a conflict. The base sentence stays, with a margin comment. mergeclause does not splice both wordings into one sentence, which is how other tools produced text nobody wrote. Edits to different sentences in the same paragraph are applied as tracked changes under each author. A later numbered item is not a move just because an earlier item was inserted or deleted.
+
+`w:date` is written as `YYYY-MM-DDThh:mm:ssZ`. An existing `w16du:dateUtc` is copied through with its author and date.
+
+```bash
+mergeclause text redline.docx --accepted
+mergeclause text redline.docx --rejected
+mergeclause revisions redline.docx --json
+mergeclause accept redline.docx --out accepted.docx
+mergeclause reject redline.docx --out rejected.docx --author "Tax Counsel"
+mergeclause trace --base base.docx --left left.docx --right right.docx --merged merged.docx --json
+```
+
+`text` prints body paragraphs. `--accepted` keeps insertions and drops deletions. `--rejected` does the opposite. `accept` and `reject` write a new `.docx` and can limit the change to one author. `trace` exits 1 when accepted text is not the base, either side, or a non-overlapping sentence merge.
+
+The same operations are MCP tools `doc_read_text`, `doc_list_revisions`, `doc_accept_revisions`, `doc_reject_revisions`, and `doc_trace_merge`.
+
 ## Deploy
 
 ### npx
@@ -238,6 +257,11 @@ The server name is `mergeclause`, version `0.1.0`. The stdio server exposes thes
 | `doc_resolve_conflict` | Re-run the merge with `left`, `right`, or `base` for conflict ids. |
 | `doc_lint_playbook` | Lint a contract against a YAML playbook. The JSON includes a status and an exit code. |
 | `doc_clause_blame` | Blame clauses in a `.mergeclause` repository. |
+| `doc_read_text` | Accepted or rejected plain text of a redlined `.docx`. Read-only. |
+| `doc_list_revisions` | Revisions with author, date, type, location, and counts. Read-only. |
+| `doc_accept_revisions` | Accept every revision, or one author, into a new file. |
+| `doc_reject_revisions` | Reject every revision, or one author, into a new file. |
+| `doc_trace_merge` | Accepted text in a merge that is not traceable to base, left, or right. Read-only. |
 | `license_status` | Read the local Community or commercial license. Offline and read-only. It does not phone home. |
 
 ### Hosted

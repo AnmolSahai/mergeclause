@@ -30,11 +30,16 @@ describe("mcp", () => {
       openWorldHint: false,
     });
     expect(listed.tools.map((tool) => [tool.name, tool.annotations?.title, tool.annotations?.readOnlyHint, tool.annotations?.destructiveHint]).sort()).toEqual([
+      ["doc_accept_revisions", "Accept revisions", false, false],
       ["doc_clause_blame", "Clause blame", true, false],
       ["doc_lint_playbook", "Playbook lint", true, false],
+      ["doc_list_revisions", "List revisions", true, false],
+      ["doc_read_text", "Read redline text", true, false],
+      ["doc_reject_revisions", "Reject revisions", false, false],
       ["doc_resolve_conflict", "Resolve conflict", false, false],
       ["doc_semantic_diff", "Semantic diff", true, false],
       ["doc_three_way_merge", "Three-way merge", false, false],
+      ["doc_trace_merge", "Trace merge text", true, false],
       ["license_status", "License status", true, false],
     ]);
     const result = await client.callTool({

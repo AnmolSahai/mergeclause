@@ -36,6 +36,10 @@ export class DocxFile {
     this.changed.set(path, xml);
   }
 
+  setBytes(path: string, data: Uint8Array): void {
+    this.zip.file(path, data, { date: ZIP_DATE, compression: "DEFLATE" });
+  }
+
   async xmlParts(): Promise<Array<{ path: string; xml: string }>> {
     const names = new Set<string>(this.changed.keys());
     this.zip.forEach((relativePath, file) => {
