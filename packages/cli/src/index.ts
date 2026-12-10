@@ -20,6 +20,7 @@ import {
   licenseStatus,
   mergeFiles,
   plainDocumentText,
+  type ResolutionChoice,
   readLog,
   listRevisionReport,
   semanticDiffFiles,
@@ -110,6 +111,15 @@ export async function main(argv: string[], io: Io = defaultIo): Promise<number> 
     .option("--left-author <name>", "author on left-side revisions", "Left")
     .option("--right-author <name>", "author on right-side revisions", "Right")
     .option("--conflicts <file>", "where to write conflicts.json", "conflicts.json")
+    .option(
+      "--resolution <id=choice>",
+      "resolve one conflict as left, right, or base (repeat for each id)",
+      (value: string, previous: string[]) => {
+        previous.push(value);
+        return previous;
+      },
+      [] as string[],
+    )
     .action(
       async (opts: {
         base: string;
@@ -119,7 +129,9 @@ export async function main(argv: string[], io: Io = defaultIo): Promise<number> 
         leftAuthor: string;
         rightAuthor: string;
         conflicts: string;
+        resolution: string[];
       }) => {
+        const resolutions = parseResolutions(opts.resolution);
         const result = await mergeFiles({
           basePath: opts.base,
           leftPath: opts.left,
@@ -128,6 +140,7 @@ export async function main(argv: string[], io: Io = defaultIo): Promise<number> 
           conflictsPath: opts.conflicts,
           leftAuthor: opts.leftAuthor,
           rightAuthor: opts.rightAuthor,
+          ...(Object.keys(resolutions).length > 0 ? { resolutions } : {}),
         });
         io.stdout(`${result.conflicts.length} conflict(s) -> ${opts.out}\n`);
         const summary = formatMergeConflicts(result.conflicts);
@@ -274,6 +287,31 @@ export async function main(argv: string[], io: Io = defaultIo): Promise<number> 
 }
 
 /** pnpm exposes the bin through a symlink. import.meta.url is the real file. */
+function parseResolutions(values: readonly string[]): Record<string, ResolutionChoice> {
+  const map: Record<string, ResolutionChoice> = {};
+  for (const value of values) {
+    const match = /^([^=]+)=(left|right|base)$/u.exec(value.trim());
+    const id = match?.[1]?.trim();
+    const choice = match?.[2];
+    if (!id || !choice) {
+      throw new MergeclauseError(`resolution must be id=left, id=right, or id=base, got ${value}`, 3, "usage");
+    }
+    map[id] = resolutionChoice(choice);
+  }
+  return map;
+}
+
+function resolutionChoice(value: string): ResolutionChoice {
+  switch (value) {
+    case "left":
+    case "right":
+    case "base":
+      return value;
+    default:
+      throw new MergeclauseError(`resolution must be id=left, id=right, or id=base, got ${value}`, 3, "usage");
+  }
+}
+
 function isDirectInvocation(): boolean {
   const argvPath = process.argv[1];
   if (!argvPath) return false;

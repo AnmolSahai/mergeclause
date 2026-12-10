@@ -6,7 +6,6 @@ import { MergeclauseError } from "../packages/core/src/errors.ts";
 import { mergeDocuments } from "../packages/core/src/merge/three-way.ts";
 import { listRevisionReport, plainDocumentText, traceClauses, writeRevisedCopy } from "../packages/core/src/merge/revisions.ts";
 import { rewriteParagraphText } from "../packages/core/src/merge/run-edit.ts";
-import { DocxFile } from "../packages/core/src/ooxml/docx-file.ts";
 import { auditPackageReferences } from "../packages/core/src/ooxml/package-refs.ts";
 import { sliceParagraphs, spliceParagraphs } from "../packages/core/src/ooxml/paragraphs.ts";
 import { parseDocxBuffer, type ParsedDocx } from "../packages/core/src/parsers/docx-parser.ts";
@@ -204,7 +203,7 @@ function schemaErrors(path: string): number {
 }
 
 async function withDocument(base: ParsedDocx, documentXml: string): Promise<ParsedDocx> {
-  const file = await DocxFile.fromBuffer(await base.file.toBuffer());
+  const file = await base.file.clone();
   file.setText("word/document.xml", documentXml);
   return parseDocxBuffer(await file.toBuffer());
 }

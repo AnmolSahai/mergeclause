@@ -11,6 +11,7 @@ export class DocxFile {
   private constructor(
     private readonly zip: JSZip,
     private readonly changed = new Map<string, string>(),
+    private readonly textCache = new Map<string, string>(),
   ) {}
 
   static async open(path: string): Promise<DocxFile> {
@@ -27,12 +28,35 @@ export class DocxFile {
     return new DocxFile(new JSZip());
   }
 
+  /**
+   * Copy stored parts without deflating and parsing the package again.
+   * Merge used to round-trip `toBuffer`/`fromBuffer` for every call.
+   */
+  async clone(): Promise<DocxFile> {
+    const copy = new JSZip();
+    const pending: Array<Promise<void>> = [];
+    this.zip.forEach((relativePath, file) => {
+      if (file.dir) return;
+      pending.push(
+        file.async("uint8array").then((data) => {
+          copy.file(relativePath, data, { date: ZIP_DATE, compression: "STORE", createFolders: false });
+        }),
+      );
+    });
+    await Promise.all(pending);
+    return new DocxFile(copy, new Map(this.changed), new Map(this.textCache));
+  }
+
   async text(path: string): Promise<string | undefined> {
     const override = this.changed.get(path);
     if (override !== undefined) return override;
+    const cached = this.textCache.get(path);
+    if (cached !== undefined) return cached;
     const file = this.zip.file(path);
     if (!file) return undefined;
-    return file.async("string");
+    const xml = await file.async("string");
+    this.textCache.set(path, xml);
+    return xml;
   }
 
   setText(path: string, xml: string): void {

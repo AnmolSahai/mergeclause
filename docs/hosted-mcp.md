@@ -25,9 +25,9 @@ The hosted database stores the account email, a SHA-256 hash of each API key (th
 | Free | $0 | 50 |
 | Hosted | $19/month | 1,000 |
 
-`tools/call` counts, including a call the tool then rejects. `initialize`, `tools/list`, and the `usage` tool do not count. A batch of JSON-RPC messages is rejected; send one message per request.
+`tools/call` counts only after the tool succeeds. A call the tool rejects is not counted, and a platform failure that kills the isolate is not counted because the counter runs after the result is produced. `initialize`, `tools/list`, and the `usage` tool do not count. A batch of JSON-RPC messages is rejected; send one message per request.
 
-At the cap the call is not run. The response is a tool result with `isError: true` and the text `Monthly tool-call limit reached (used/limit on the plan for YYYY-MM)`. `X-Mergeclause-Calls-Remaining` is `0`. Under the cap, that header is the number left after the call.
+At the cap the call is not run. The response is a tool result with `isError: true` and the text `Monthly tool-call limit reached (used/limit on the plan for YYYY-MM)`, including `https://mergeclause.com/pricing/`. `X-Mergeclause-Calls-Remaining` is `0`. Under the cap, that header is the number left after a successful call. A rejected call leaves the count unchanged.
 
 `usage` returns the plan, the limit, the used count, the remaining count, the `YYYY-MM` month, and the UTC instant the count resets. `POST /internal/usage` returns that same snapshot for an email. It does not increment the count. The request is in the billing contract below.
 

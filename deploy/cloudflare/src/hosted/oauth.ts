@@ -6,8 +6,9 @@ import {
   capReachedResponse,
   inspectRpc,
   readUsage,
+  recordSuccessfulCall,
   replayRequest,
-  reserveCall,
+  toolCallSucceeded,
   withRemaining,
   type UsageSnapshot,
 } from "./meter.js";
@@ -73,10 +74,12 @@ async function hostedToolCall(request: Request, env: OauthEnv, ctx: ExecutionCon
   const usage = () => currentUsage(env.HOSTED_DB, account);
   if (view.kind === "batch") return batchRejectedResponse();
   if (view.kind === "bill") {
-    const reserved = await reserveCall(env.HOSTED_DB, account, new Date());
-    if (!reserved.ok) return capReachedResponse(view.id, reserved.snapshot);
+    const before = await readUsage(env.HOSTED_DB, account, new Date());
+    if (before.remaining <= 0) return capReachedResponse(view.id, before);
     const response = await handleMcp(replayRequest(request, body), { usage });
-    return withRemaining(response, reserved.snapshot.remaining);
+    if (!(await toolCallSucceeded(response))) return withRemaining(response, before.remaining);
+    const after = await recordSuccessfulCall(env.HOSTED_DB, account, new Date());
+    return withRemaining(response, after.remaining);
   }
   const response = await handleMcp(replayRequest(request, body), { usage });
   const snapshot = await usage();

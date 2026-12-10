@@ -21,13 +21,13 @@ curl -sS -F base=@base.docx -F left=@left.docx -F right=@right.docx \
 
 Auth is off when `MERGECLAUSE_TOKEN` is unset. Set it with `wrangler secret put MERGECLAUSE_TOKEN` from `deploy/cloudflare`. The comparison hashes both values before checking them. `/health` stays open.
 
-`wrangler.jsonc` leaves `workers_dev` and preview URLs off. Turn `workers_dev` on, or add a route, when you want a public hostname. A paid Workers plan is the practical target: the free CPU budget is 10 ms, and a real MSA merge is larger than that.
+`wrangler.jsonc` leaves `workers_dev` and preview URLs off. Turn `workers_dev` on, or add a route, when you want a public hostname. Both configs set `limits.cpu_ms` to 60000. That field is only valid on the Workers Paid standard usage model. The free CPU budget is 10 ms, and a real MSA merge is larger than that, so a free-plan deploy has to drop `limits` or the upload is rejected. The hosted tools also refuse a file over 2 MB, or a document over 8,000 paragraphs, with a tool error before the isolate hits a Cloudflare 1102 page.
 
 Two shims live in this directory, not in the published packages. `shims/node-module.ts` supplies `createRequire().resolve`, which workerd does not. `src/index.ts` loads `pdf.worker.mjs` and assigns it to `globalThis.pdfjsWorker`, because workerd cannot dynamic-import the `file://` URL pdf.js would otherwise use.
 
 ## MCP
 
-`/mcp` is stateless streamable HTTP. Each request builds a new server. Tools take base64 document bytes (`doc_semantic_diff`, `doc_three_way_merge`, `doc_resolve_conflict`, `doc_lint_playbook`). `doc_clause_blame` is not included; it needs a repository, and this Worker does not store one. A shared in-memory server cannot take a second `initialize` (`Server already initialized`). Keeping that session would need a Durable Object, which this version does not add.
+`/mcp` is stateless streamable HTTP. Each request builds a new server. Tools take base64 document bytes (`doc_semantic_diff`, `doc_three_way_merge`, `doc_resolve_conflict`, `doc_lint_playbook`, `doc_read_text`, `doc_list_revisions`, `doc_accept_revisions`, `doc_reject_revisions`, `doc_trace_merge`). `doc_clause_blame` is not included; it needs a repository, and this Worker does not store one. A shared in-memory server cannot take a second `initialize` (`Server already initialized`). Keeping that session would need a Durable Object, which this version does not add.
 
 ## Deploy
 

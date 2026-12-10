@@ -13,6 +13,17 @@ function bytesFromBase64(value: string): Uint8Array {
   return bytes;
 }
 
+function base64OfSize(size: number): string {
+  const bytes = new Uint8Array(size);
+  bytes.fill(1);
+  let binary = "";
+  const chunk = 0x8000;
+  for (let index = 0; index < bytes.length; index += chunk) {
+    binary += String.fromCharCode(...bytes.subarray(index, index + chunk));
+  }
+  return btoa(binary);
+}
+
 function namedFile(name: string, encoded: string): File {
   return new File([bytesFromBase64(encoded)], name);
 }
@@ -138,7 +149,17 @@ describe("worker", () => {
     expect(listed.status).toBe(200);
     const listedBody = (await listed.json()) as { result: { tools: Array<{ name: string }> } };
     const names = listedBody.result.tools.map((tool) => tool.name).sort();
-    expect(names).toEqual(["doc_lint_playbook", "doc_resolve_conflict", "doc_semantic_diff", "doc_three_way_merge"]);
+    expect(names).toEqual([
+      "doc_accept_revisions",
+      "doc_lint_playbook",
+      "doc_list_revisions",
+      "doc_read_text",
+      "doc_reject_revisions",
+      "doc_resolve_conflict",
+      "doc_semantic_diff",
+      "doc_three_way_merge",
+      "doc_trace_merge",
+    ]);
     const called = await call("/mcp", {
       method: "POST",
       headers: { ...headers, "mcp-protocol-version": "2025-11-25" },
@@ -160,6 +181,56 @@ describe("worker", () => {
     expect(called.status).toBe(200);
     const calledBody = (await called.json()) as { result: { content: Array<{ text: string }> } };
     expect(calledBody.result.content[0]?.text).toContain(oracle.case02.text.trim());
+  });
+
+  it("reads redline text and rejects an oversized file before parsing it", async () => {
+    const headers = {
+      authorization: "Bearer test-token",
+      accept: "application/json, text/event-stream",
+      "content-type": "application/json",
+      "mcp-protocol-version": "2025-11-25",
+    };
+    const read = await call("/mcp", {
+      method: "POST",
+      headers,
+      body: JSON.stringify({
+        jsonrpc: "2.0",
+        id: 1,
+        method: "tools/call",
+        params: {
+          name: "doc_read_text",
+          arguments: { docBase64: oracle.case02.leftBase64, docName: oracle.case02.leftName, view: "accepted" },
+        },
+      }),
+    });
+    expect(read.status).toBe(200);
+    const readBody = (await read.json()) as { result: { isError?: boolean; content: Array<{ text: string }> } };
+    expect(readBody.result.isError).toBeUndefined();
+    expect(readBody.result.content[0]?.text).toContain("Services");
+
+    const big = base64OfSize(2 * 1024 * 1024 + 1);
+    const oversized = await call("/mcp", {
+      method: "POST",
+      headers,
+      body: JSON.stringify({
+        jsonrpc: "2.0",
+        id: 2,
+        method: "tools/call",
+        params: {
+          name: "doc_semantic_diff",
+          arguments: {
+            leftBase64: big,
+            leftName: "huge.docx",
+            rightBase64: oracle.case02.leftBase64,
+            rightName: oracle.case02.leftName,
+          },
+        },
+      }),
+    });
+    expect(oversized.status).toBe(200);
+    const oversizedBody = (await oversized.json()) as { result: { isError?: boolean; content: Array<{ text: string }> } };
+    expect(oversizedBody.result.isError).toBe(true);
+    expect(oversizedBody.result.content[0]?.text).toContain("hosted server accepts");
   });
 
   it("rejects a non-docx upload with the shared package error", async () => {

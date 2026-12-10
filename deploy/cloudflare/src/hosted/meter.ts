@@ -1,28 +1,25 @@
 import { HOSTED_USAGE_TOOL, type HostedUsageReport } from "../mcp.js";
 import type { Account } from "./accounts.js";
 import { json } from "./http.js";
-import { limitFor, monthResetsAt, PAID_CALLS, PAID_PRICE_USD, utcYearMonth, type HostedPlan } from "./plan.js";
+import { limitFor, monthResetsAt, PAID_CALLS, PAID_PRICE_USD, PRICING_URL, utcYearMonth, type HostedPlan } from "./plan.js";
 
 export interface UsageSnapshot extends HostedUsageReport {
   plan: HostedPlan;
 }
 
-export type ReserveResult = { ok: true; snapshot: UsageSnapshot } | { ok: false; snapshot: UsageSnapshot };
-
-const RESERVE_SQL = `INSERT INTO usage_monthly (account_id, year_month, calls)
+const RECORD_SQL = `INSERT INTO usage_monthly (account_id, year_month, calls)
   VALUES (?1, ?2, 1)
   ON CONFLICT (account_id, year_month) DO UPDATE SET
     calls = usage_monthly.calls + 1
-  WHERE usage_monthly.calls < ?3
   RETURNING calls`;
 
-export async function reserveCall(db: D1Database, account: Account, now: Date): Promise<ReserveResult> {
+/** Count a call only after the tool succeeded. A rejected call is not recorded. */
+export async function recordSuccessfulCall(db: D1Database, account: Account, now: Date): Promise<UsageSnapshot> {
   const month = utcYearMonth(now);
   const limit = limitFor(account.plan);
-  const reserved = await db.prepare(RESERVE_SQL).bind(account.id, month, limit).first<{ calls: number }>();
-  if (reserved) return { ok: true, snapshot: snapshot(account.plan, limit, asCount(reserved.calls), month) };
-  const used = await readCalls(db, account.id, month);
-  return { ok: false, snapshot: snapshot(account.plan, limit, used, month) };
+  const recorded = await db.prepare(RECORD_SQL).bind(account.id, month).first<{ calls: number }>();
+  if (!recorded) throw new Error("usage count missing");
+  return snapshot(account.plan, limit, asCount(recorded.calls), month);
 }
 
 export async function readUsage(db: D1Database, account: Account, now: Date): Promise<UsageSnapshot> {
@@ -38,6 +35,7 @@ export function capReachedResponse(id: string | number | null, snapshot: UsageSn
     "This call was not run.",
     `The count resets at ${snapshot.resets}.`,
     `The paid hosted plan is $${PAID_PRICE_USD}/month for ${PAID_CALLS} calls.`,
+    `Upgrade at ${PRICING_URL}`,
     "The usage tool reports the current count and is not counted.",
   ].join(" ");
   const headers = new Headers({
@@ -97,6 +95,22 @@ export function withRemaining(response: Response, remaining: number): Response {
   const headers = new Headers(response.headers);
   headers.set("x-mergeclause-calls-remaining", String(remaining));
   return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
+}
+
+/** A tools/call counts only when the tool result is present and not an error. */
+export async function toolCallSucceeded(response: Response): Promise<boolean> {
+  if (!response.ok) return false;
+  let body: unknown;
+  try {
+    body = JSON.parse(await response.clone().text());
+  } catch {
+    return false;
+  }
+  if (!body || typeof body !== "object") return false;
+  const message = body as { error?: unknown; result?: { isError?: boolean } };
+  if (message.error) return false;
+  if (!message.result || message.result.isError === true) return false;
+  return true;
 }
 
 export function replayRequest(request: Request, body: ArrayBuffer): Request {

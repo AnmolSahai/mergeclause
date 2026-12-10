@@ -177,15 +177,15 @@ describe("hosted MCP", () => {
 
     const probe = await mcp(auth, toolCall(3, "not-a-tool"));
     expect(probe.status).toBe(200);
-    expect(probe.remaining).toBe("48");
+    expect(probe.remaining).toBe("49");
 
     const before = await mcp(auth, toolCall(4, "usage"));
-    expect(before.remaining).toBe("48");
+    expect(before.remaining).toBe("49");
     const report = JSON.parse(((before.json.result as { content: Array<{ text: string }> }).content[0]?.text ?? "").split("\n\n")[1] ?? "{}") as { used: number };
-    expect(report.used).toBe(2);
+    expect(report.used).toBe(1);
     const after = await mcp(auth, toolCall(5, "usage"));
     const afterReport = JSON.parse(((after.json.result as { content: Array<{ text: string }> }).content[0]?.text ?? "").split("\n\n")[1] ?? "{}") as { used: number };
-    expect(afterReport.used).toBe(2);
+    expect(afterReport.used).toBe(1);
 
     await setCalls(account.accountId, 50);
     const blocked = await mcp(
@@ -201,6 +201,7 @@ describe("hosted MCP", () => {
     const blockedResult = blocked.json.result as { isError: boolean; content: Array<{ text: string }> };
     expect(blockedResult.isError).toBe(true);
     expect(blockedResult.content[0]?.text).toContain("50/50");
+    expect(blockedResult.content[0]?.text).toContain("https://mergeclause.com/pricing/");
     expect(blockedResult.content[0]?.text).toContain("free");
     expect(blockedResult.content[0]?.text).not.toContain("NEGATION_FLIP");
     expect(blocked.remaining).toBe("0");
@@ -273,7 +274,7 @@ describe("hosted MCP", () => {
     const auth = `Bearer ${created.apiKey}`;
     await setCalls(created.accountId, 51);
     const allowed = await mcp(auth, toolCall(1, "not-a-tool"));
-    expect(allowed.remaining).toBe("948");
+    expect(allowed.remaining).toBe("949");
     await setCalls(created.accountId, 1000);
     const capped = await mcp(auth, toolCall(2, "not-a-tool"));
     const cappedResult = capped.json.result as { isError: boolean; content: Array<{ text: string }> };
@@ -415,10 +416,10 @@ describe("hosted MCP", () => {
     expect(token.token_type.toLowerCase()).toBe("bearer");
     const called = await mcp(`Bearer ${token.access_token}`, toolCall(1, "not-a-tool"));
     expect(called.status, JSON.stringify(called.json)).toBe(200);
-    expect(called.remaining).toBe("49");
+    expect(called.remaining).toBe("50");
     const usage = await mcp(`Bearer ${account.apiKey}`, toolCall(2, "usage"));
     const report = JSON.parse(((usage.json.result as { content: Array<{ text: string }> }).content[0]?.text ?? "").split("\n\n")[1] ?? "{}") as { used: number };
-    expect(report.used).toBe(1);
+    expect(report.used).toBe(0);
   });
 });
 
@@ -518,7 +519,19 @@ describe("hosted internal usage", () => {
     expect(listed.remaining).toBe("38");
     expect(await storedCalls(account.accountId, month)).toBe(12);
 
-    const billed = await mcp(`Bearer ${account.apiKey}`, toolCall(2, "not-a-tool"));
+    const rejected = await mcp(`Bearer ${account.apiKey}`, toolCall(2, "not-a-tool"));
+    expect(rejected.remaining).toBe("38");
+    expect(await storedCalls(account.accountId, month)).toBe(12);
+
+    const billed = await mcp(
+      `Bearer ${account.apiKey}`,
+      toolCall(3, "doc_semantic_diff", {
+        leftBase64: oracle.case02.leftBase64,
+        leftName: oracle.case02.leftName,
+        rightBase64: oracle.case02.rightBase64,
+        rightName: oracle.case02.rightName,
+      }),
+    );
     expect(billed.remaining).toBe("37");
     const after = await postUsage(raw.trim().toLowerCase());
     const afterBody = (await after.json()) as UsageBody;

@@ -12,7 +12,7 @@ import {
   type ParsedDocx,
   type SemanticDiff,
 } from "../../../packages/core/src/index.js";
-import { MAX_FILE_BYTES } from "./bytes.js";
+import { HOSTED_LIMITS } from "./bytes.js";
 
 type FileKind = "docx" | "pdf" | "other";
 
@@ -29,17 +29,25 @@ export function fileKind(name: string): FileKind {
 }
 
 export async function parseNamedBytes(name: string, bytes: Uint8Array): Promise<ParsedUpload> {
-  if (bytes.byteLength > MAX_FILE_BYTES) throw new MergeclauseError(`${name} exceeds ${MAX_FILE_BYTES} bytes`, 3, "usage");
+  if (bytes.byteLength > HOSTED_LIMITS.maxFileBytes) {
+    throw new MergeclauseError(
+      `${name} is ${bytes.byteLength} bytes; the hosted server accepts up to ${HOSTED_LIMITS.maxFileBytes} bytes per file. Run mergeclause locally for a larger contract.`,
+      3,
+      "usage",
+    );
+  }
   // pdf.js can detach the buffer it parses. Keep the caller's bytes intact.
   const owned = new Uint8Array(bytes);
   const kind = fileKind(name);
   switch (kind) {
     case "docx": {
       const docx = await parseDocxBuffer(owned);
+      assertHostedShape(name, docx.ast.clauses.length, await docx.file.text("word/document.xml"));
       return { ast: docx.ast, docx };
     }
     case "pdf": {
       const ast = await parsePdfBytes(owned);
+      assertHostedShape(name, ast.clauses.length, undefined);
       return { ast };
     }
     case "other":
@@ -48,6 +56,23 @@ export async function parseNamedBytes(name: string, bytes: Uint8Array): Promise<
       const unreachable: never = kind;
       return unreachable;
     }
+  }
+}
+
+function assertHostedShape(name: string, paragraphs: number, documentXml: string | undefined): void {
+  if (paragraphs > HOSTED_LIMITS.maxParagraphs) {
+    throw new MergeclauseError(
+      `${name} has ${paragraphs} paragraphs; the hosted server accepts up to ${HOSTED_LIMITS.maxParagraphs}. Run mergeclause locally for this contract.`,
+      3,
+      "usage",
+    );
+  }
+  if (documentXml && documentXml.length > HOSTED_LIMITS.maxDocumentXmlChars) {
+    throw new MergeclauseError(
+      `${name} is too large for the hosted server (${documentXml.length} characters of word/document.xml; limit ${HOSTED_LIMITS.maxDocumentXmlChars}). Run mergeclause locally for this contract.`,
+      3,
+      "usage",
+    );
   }
 }
 

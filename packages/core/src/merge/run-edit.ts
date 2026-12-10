@@ -58,12 +58,28 @@ export interface ParagraphEdit {
 export function rewriteParagraphText(paragraphXml: string, newText: string, author: string, date: string): string {
   const accepted = extractParagraphPlainText(paragraphXml).accepted;
   if (accepted === newText) return paragraphXml;
+  if (/<m:oMath\b|<w:altChunk\b|<w:subDoc\b/.test(paragraphXml)) return paragraphXml;
   const hunks = diffText(accepted, newText).map((hunk) => ({
     op: hunk.op,
     text: hunk.text,
     ...(hunk.op === "equal" ? {} : { author }),
   }));
-  return applyParagraphHunks(paragraphXml, hunks, author, date).xml;
+  const applied = applyParagraphHunks(paragraphXml, hunks, author, date);
+  if (extractParagraphPlainText(applied.xml).accepted === newText) return applied.xml;
+  return coarseTrackedReplacement(paragraphXml, accepted, newText, author, date);
+}
+
+/** Whole-paragraph delete plus insert when run mapping cannot place a finer diff. */
+function coarseTrackedReplacement(paragraphXml: string, oldText: string, newText: string, author: string, date: string): string {
+  const { open, pPr } = splitParagraph(paragraphXml);
+  let inner = "";
+  if (oldText) {
+    inner += deletedWrapper(author, date, `<w:r><w:delText xml:space="preserve">${escapeXml(oldText)}</w:delText></w:r>`);
+  }
+  if (newText) inner += insertedRun("", newText, author, date);
+  let xml = `${open}${pPr}${inner}</w:p>`;
+  if (!newText && oldText) xml = withParagraphMark(xml, "del", author, date);
+  return xml;
 }
 
 export function applyParagraphHunks(

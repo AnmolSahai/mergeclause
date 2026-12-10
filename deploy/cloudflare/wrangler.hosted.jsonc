@@ -31,6 +31,11 @@
     "required": ["HOSTED_BILLING_SECRET"]
   },
   "routes": [{ "pattern": "mcp.mergeclause.com", "custom_domain": true }],
+  // Workers Paid (standard usage model) only. Free plan CPU is 10 ms and rejects this field.
+  // 60s covers a Common Paper merge (~0.3s in Node) with headroom for workerd and pdf.js.
+  "limits": {
+    "cpu_ms": 60000
+  },
   "observability": {
     "enabled": true,
     "logs": { "enabled": true, "head_sampling_rate": 1 },

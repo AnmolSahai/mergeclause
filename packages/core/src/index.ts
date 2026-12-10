@@ -60,7 +60,10 @@ export { auditCommentPackage, type CommentPackageParts } from "./merge/comments.
 export { rewriteParagraphText } from "./merge/run-edit.js";
 export {
   listRevisionReport,
+  listRevisionReportFile,
   plainDocumentText,
+  plainTextFromXml,
+  reviseFile,
   traceClauses,
   traceFiles,
   transformXml,

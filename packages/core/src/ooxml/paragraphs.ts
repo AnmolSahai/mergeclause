@@ -181,7 +181,10 @@ export function extractParagraphPlainText(xml: string): { accepted: string; hasT
     if (name === "w:ins" || name === "w:del" || name === "w:moveFrom" || name === "w:moveTo") hasTrackedChanges = true;
     const selfClosing = /\/>\s*$/.test(token);
     const movedAway = stack.includes("w:moveFrom");
-    if ((name === "w:tab" || name === "w:br" || name === "w:cr") && !stack.includes("w:del") && !movedAway) {
+    // w:tab inside w:pPr/w:tabs is a tab stop, not a character. Counting it made
+    // the paragraph text disagree with the run walker, and resolve then kept base.
+    const structural = stack.includes("w:pPr") || stack.includes("w:rPr") || stack.includes("w:tabs");
+    if ((name === "w:tab" || name === "w:br" || name === "w:cr") && !stack.includes("w:del") && !movedAway && !structural) {
       accepted += name === "w:tab" ? "\t" : "\n";
     }
     if (!selfClosing) stack.push(name);
