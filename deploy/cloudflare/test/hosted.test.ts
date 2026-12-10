@@ -2,7 +2,7 @@ import { env } from "cloudflare:workers";
 import { createExecutionContext, waitOnExecutionContext } from "cloudflare:test";
 import { describe, expect, it } from "vitest";
 import worker from "../src/index.js";
-import { planForStripeStatus, utcYearMonth } from "../src/hosted/plan.js";
+import { monthResetsAt, planForStripeStatus, utcYearMonth } from "../src/hosted/plan.js";
 import oracle from "./oracle/cases.json";
 
 const IncomingRequest = Request<unknown, IncomingRequestCfProperties>;
@@ -419,5 +419,191 @@ describe("hosted MCP", () => {
     const usage = await mcp(`Bearer ${account.apiKey}`, toolCall(2, "usage"));
     const report = JSON.parse(((usage.json.result as { content: Array<{ text: string }> }).content[0]?.text ?? "").split("\n\n")[1] ?? "{}") as { used: number };
     expect(report.used).toBe(1);
+  });
+});
+
+interface UsageBody {
+  accountId: string;
+  email: string;
+  plan: string;
+  limit: number;
+  used: number;
+  remaining: number;
+  month: string;
+  resets: string;
+  stripeStatus: string | null;
+}
+
+async function postUsage(email: string, authorization: string | undefined = BILLING): Promise<Response> {
+  const headers: Record<string, string> = { "content-type": "application/json" };
+  if (authorization !== undefined) headers.authorization = authorization;
+  return call("/internal/usage", {
+    method: "POST",
+    headers,
+    body: JSON.stringify({ email }),
+  });
+}
+
+async function storedCalls(accountId: string, month: string): Promise<number | null> {
+  const row = await database()
+    .prepare("SELECT calls FROM usage_monthly WHERE account_id = ? AND year_month = ?")
+    .bind(accountId, month)
+    .first<{ calls: number }>();
+  return row ? row.calls : null;
+}
+
+function adjacentMonth(now: Date, offset: number): string {
+  return utcYearMonth(new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + offset, 15)));
+}
+
+describe("hosted internal usage", () => {
+  it("rejects a missing or wrong billing secret", async () => {
+    const missing = await call("/internal/usage", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ email: "person@example.com" }),
+    });
+    expect(missing.status).toBe(401);
+    expect(await missing.json()).toEqual({ error: "unauthorized" });
+    expect(missing.headers.get("www-authenticate")).toContain("Bearer");
+
+    const wrong = await postUsage("person@example.com", "Bearer wrong-secret");
+    expect(wrong.status).toBe(401);
+    expect(await wrong.json()).toEqual({ error: "unauthorized" });
+  });
+
+  it("returns 400 for an invalid body", async () => {
+    const badEmail = await postUsage("not-an-email");
+    expect(badEmail.status).toBe(400);
+    expect(await badEmail.json()).toEqual({ error: "invalid_request", field: "email" });
+
+    const badJson = await call("/internal/usage", {
+      method: "POST",
+      headers: { authorization: BILLING, "content-type": "application/json" },
+      body: "{",
+    });
+    expect(badJson.status).toBe(400);
+    expect(await badJson.json()).toEqual({ error: "invalid_json" });
+  });
+
+  it("returns 404 when the email has no account", async () => {
+    const response = await postUsage(`missing-${crypto.randomUUID()}@example.com`);
+    expect(response.status).toBe(404);
+    expect(await response.json()).toEqual({ error: "account_not_found" });
+  });
+
+  it("reports the free-plan count and matches the remaining header without incrementing", async () => {
+    const raw = `Free-${crypto.randomUUID()}@Example.com`;
+    const account = await createFree(raw);
+    const month = utcYearMonth(new Date());
+    await setCalls(account.accountId, 12, month);
+
+    const response = await postUsage(`  ${raw}  `);
+    const text = await response.text();
+    expect(response.status, text).toBe(200);
+    const body = JSON.parse(text) as UsageBody;
+    expect(body).toEqual({
+      accountId: account.accountId,
+      email: raw.trim().toLowerCase(),
+      plan: "free",
+      limit: 50,
+      used: 12,
+      remaining: 38,
+      month,
+      resets: monthResetsAt(month),
+      stripeStatus: null,
+    });
+
+    const listed = await mcp(`Bearer ${account.apiKey}`, toolCall(1, "usage"));
+    expect(listed.remaining).toBe("38");
+    expect(await storedCalls(account.accountId, month)).toBe(12);
+
+    const billed = await mcp(`Bearer ${account.apiKey}`, toolCall(2, "not-a-tool"));
+    expect(billed.remaining).toBe("37");
+    const after = await postUsage(raw.trim().toLowerCase());
+    const afterBody = (await after.json()) as UsageBody;
+    expect(after.status).toBe(200);
+    expect(afterBody.used).toBe(13);
+    expect(afterBody.remaining).toBe(37);
+    expect(await storedCalls(account.accountId, month)).toBe(13);
+  });
+
+  it("reports the paid-plan count and the stored stripe status", async () => {
+    const email = `paid-usage-${crypto.randomUUID()}@example.com`;
+    const suffix = crypto.randomUUID().replace(/-/gu, "");
+    const created = await call("/internal/billing", {
+      method: "POST",
+      headers: { authorization: BILLING, "content-type": "application/json" },
+      body: JSON.stringify({
+        email,
+        stripeCustomerId: `cus_${suffix}`,
+        stripeSubscriptionId: `sub_${suffix}`,
+        stripeStatus: "active",
+        stripeEventId: `evt_${suffix}`,
+        stripeEventType: "checkout.session.completed",
+      }),
+    });
+    const createdText = await created.text();
+    expect(created.status, createdText).toBe(200);
+    const account = JSON.parse(createdText) as { accountId: string; apiKey: string };
+    const updated = await call("/internal/billing", {
+      method: "POST",
+      headers: { authorization: BILLING, "content-type": "application/json" },
+      body: JSON.stringify({
+        email,
+        stripeCustomerId: `cus_${suffix}`,
+        stripeSubscriptionId: `sub_${suffix}`,
+        stripeStatus: "past_due",
+        stripeEventId: `evt_${suffix}b`,
+        stripeEventType: "customer.subscription.updated",
+      }),
+    });
+    expect(updated.status).toBe(200);
+
+    const month = utcYearMonth(new Date());
+    await setCalls(account.accountId, 250, month);
+    const response = await postUsage(email.toUpperCase());
+    const text = await response.text();
+    expect(response.status, text).toBe(200);
+    const body = JSON.parse(text) as UsageBody;
+    expect(body.plan).toBe("paid");
+    expect(body.limit).toBe(1000);
+    expect(body.used).toBe(250);
+    expect(body.remaining).toBe(750);
+    expect(body.stripeStatus).toBe("past_due");
+    expect(body.month).toBe(month);
+    expect(body.resets).toBe(monthResetsAt(month));
+    expect(body.accountId).toBe(account.accountId);
+    expect(body.email).toBe(email);
+
+    const listed = await mcp(`Bearer ${account.apiKey}`, JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" }));
+    expect(listed.remaining).toBe("750");
+    expect(await storedCalls(account.accountId, month)).toBe(250);
+  });
+
+  it("counts only the current UTC month across a month boundary", async () => {
+    const email = `boundary-${crypto.randomUUID()}@example.com`;
+    const account = await createFree(email);
+    const now = new Date();
+    const month = utcYearMonth(now);
+    const previous = adjacentMonth(now, -1);
+    const next = adjacentMonth(now, 1);
+    await setCalls(account.accountId, 40, previous);
+    await setCalls(account.accountId, 7, month);
+    await setCalls(account.accountId, 99, next);
+
+    const response = await postUsage(email);
+    const text = await response.text();
+    expect(response.status, text).toBe(200);
+    const body = JSON.parse(text) as UsageBody;
+    expect(body.used).toBe(7);
+    expect(body.remaining).toBe(43);
+    expect(body.month).toBe(month);
+    expect(body.resets).toBe(monthResetsAt(month));
+    const [yearText, monthText] = month.split("-");
+    expect(body.resets).toBe(new Date(Date.UTC(Number(yearText), Number(monthText), 1)).toISOString());
+    expect(await storedCalls(account.accountId, previous)).toBe(40);
+    expect(await storedCalls(account.accountId, month)).toBe(7);
+    expect(await storedCalls(account.accountId, next)).toBe(99);
   });
 });
