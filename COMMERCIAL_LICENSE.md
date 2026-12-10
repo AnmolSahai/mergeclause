@@ -14,6 +14,6 @@ A key with `plan` set to `community` prints `Community license: {company or emai
 
 `mergeclause license --online` is the only network call in this repository. It POSTs `{ "key" }` to `https://mergeclause.com/api/license/verify` and prints `active`, `past_due`, `canceled`, or `unknown`. A canceled key is `valid: false`. If that request fails, the offline result still prints.
 
-Paste the public JWK from `npm run keypair` in the landing repo into `LICENSE_PUBLIC_KEYS` in `packages/core/src/license-keys.ts`. Until that placeholder is replaced, a present key reports `license verification not configured`.
+The production public key is the `default` entry in `packages/core/src/license-keys.ts`. Its RFC 7638 thumbprint is `bKl4XEmK7Suk8LGcHCyX0fhd_UFs0dPqOuFCCNUPBIY`. A missing key still prints the AGPL line and exits 0. An invalid or expired key exits 1.
 
 TODO: checkout and contact link. The owner will supply the URL.

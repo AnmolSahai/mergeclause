@@ -80,7 +80,7 @@ export interface LicenseStatusOptions {
   home?: string;
   /** Milliseconds. Expiry is `Date.parse(expires) <= now`. */
   now?: number;
-  /** Kid → public JWK. Defaults to the embedded placeholder map. */
+  /** Kid → public JWK. Defaults to the embedded production map. */
   keys?: Readonly<Record<string, LicensePublicJwk>>;
   /** POST the key for subscription status. Off by default. No other call site sets this. */
   online?: boolean;
