@@ -44,7 +44,17 @@ export {
   type LintViolation,
   type Playbook,
 } from "./diff/lint.js";
-export { conflictsExitCode, mergeDocuments, mergeFiles, type MergeConflict, type MergeInput, type MergeResult } from "./merge/three-way.js";
+export {
+  clauseConflictLabel,
+  conflictsExitCode,
+  conflictText,
+  formatMergeConflicts,
+  mergeDocuments,
+  mergeFiles,
+  type MergeConflict,
+  type MergeInput,
+  type MergeResult,
+} from "./merge/three-way.js";
 export { auditCommentPackage, type CommentPackageParts } from "./merge/comments.js";
 export { rewriteParagraphText } from "./merge/run-edit.js";
 export { blameFile, commitPaths, formatBlame, formatLog, initRepo, readLog, type BlameEntry, type LogEntry } from "./repo/history.js";

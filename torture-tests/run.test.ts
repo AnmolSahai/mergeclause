@@ -153,6 +153,11 @@ describe("05 nested numbering and escaped text", () => {
     });
     const out = await parseDocxBuffer(merged.docx);
     expect(merged.conflicts).toEqual([]);
+    expect(base.ast.clauses.find((clause) => clause.paraId === "00000061")?.text).toBe("Definitions");
+    expect(base.ast.clauses.find((clause) => clause.paraId === "00000064")?.text).toBe("Wholly owned subsidiaries qualify.");
+    expect(paragraphXml(base.ast, "00000061")).not.toContain(">1. Definitions<");
+    expect(paragraphXml(base.ast, "00000064")).not.toContain("(i)");
+    expect(paragraphXml(base.ast, "00000065")).not.toContain("(ii)");
     for (const paraId of ["00000061", "00000062", "00000063", "00000064"]) {
       expect(paragraphXml(out.ast, paraId)).toBe(paragraphXml(base.ast, paraId));
     }
@@ -205,6 +210,8 @@ describe("07 overlapping edits", () => {
       date: "2026-01-15T00:00:00Z",
     });
     expect(merged.conflicts).toHaveLength(1);
+    expect(merged.conflicts[0]?.path).toBe("2");
+    expect(merged.conflicts[0]?.label).toBe("2. Liability");
     expect(merged.conflicts[0]?.leftText).toContain("eighteen (18)");
     expect(merged.conflicts[0]?.rightText).toContain("six (6)");
     const out = await parseDocxBuffer(merged.docx);
@@ -212,6 +219,7 @@ describe("07 overlapping edits", () => {
     expect(commentsXml).toContain("eighteen (18)");
     expect(commentsXml).toContain("six (6)");
     expect(commentsXml).not.toContain("..");
+    expect(commentsXml).toContain("both sides edited 2. Liability.");
     expect(commentsXml).toContain(
       "Left Counsel proposed: 2. Liability. Liability shall not exceed eighteen (18) months of fees. Right Counsel proposed: 2. Liability. Liability shall not exceed six (6) months of fees.",
     );
@@ -297,9 +305,21 @@ describe("09 real-world MSA", () => {
     });
     const mergeMs = performance.now() - started;
     expect(merged.conflicts).toHaveLength(1);
+    expect(merged.conflicts[0]?.path).toBe("p19");
+    expect(merged.conflicts[0]?.label).toBe('"Customer may access the Cloud Service for a limited [fill in…"');
     expect(merged.conflicts[0]?.leftText).toContain("30 days");
     expect(merged.conflicts[0]?.rightText).toContain("90 days");
     const out = await parseDocxBuffer(merged.docx);
+    const commentsXml = (await out.file.text("word/comments.xml")) ?? "";
+    expect(commentsXml).toContain('both sides edited "Customer may access the Cloud Service for a limited [fill in…".');
+    expect(commentsXml).not.toContain("both sides edited p19");
+    const taxes = out.ast.clauses.find((clause) => clause.text.includes("similar charges"));
+    const taxesXml = taxes?.rawXml ?? "";
+    expect(taxesXml).toContain(">and levies</w:delText>");
+    expect(taxesXml).toContain(">levies, and similar charges</w:t>");
+    expect(taxesXml).not.toContain(">levi</w:t>");
+    expect(taxesXml).not.toContain(">charg</w:t>");
+    expect(taxesXml).not.toContain(">es, and similar charg</w:t>");
     expect(await auditMerged(out.file)).toEqual([]);
     const documentXml = (await out.file.text("word/document.xml")) ?? "";
     expect(documentXml).toContain('w:author="Tax Counsel"');

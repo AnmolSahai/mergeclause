@@ -10,6 +10,7 @@ import {
   blameFile,
   commitPaths,
   conflictsExitCode,
+  formatMergeConflicts,
   formatBlame,
   formatLog,
   formatSemanticDiff,
@@ -125,6 +126,8 @@ export async function main(argv: string[], io: Io = defaultIo): Promise<number> 
           rightAuthor: opts.rightAuthor,
         });
         io.stdout(`${result.conflicts.length} conflict(s) -> ${opts.out}\n`);
+        const summary = formatMergeConflicts(result.conflicts);
+        if (summary) io.stdout(`${summary}\n`);
         exitCode = conflictsExitCode(result);
       },
     );
