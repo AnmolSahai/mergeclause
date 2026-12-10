@@ -34,6 +34,24 @@ describe("mcp", () => {
     const text = JSON.stringify(result);
     expect(text).toContain("NUMERIC_MUTATION");
     expect(text).toContain("NEGATION_FLIP");
+    const outDir = await mkdtemp(join(tmpdir(), "mergeclause-mcp-out-"));
+    const merged = await client.callTool({
+      name: "doc_three_way_merge",
+      arguments: {
+        basePath: join(root, "07-overlap-conflict/base.docx"),
+        leftPath: join(root, "07-overlap-conflict/left.docx"),
+        rightPath: join(root, "07-overlap-conflict/right.docx"),
+        outPath: join(outDir, "merged.docx"),
+        leftAuthor: "Left Counsel",
+        rightAuthor: "Right Counsel",
+      },
+    });
+    const mergeText = (merged as { content?: Array<{ text?: string }> }).content?.[0]?.text ?? "";
+    expect(mergeText).toContain("Conflict 1: 2. Liability (path 2)");
+    const mergeJson = JSON.parse(mergeText.slice(mergeText.indexOf("{"))) as {
+      conflicts: Array<{ path: string; label: string }>;
+    };
+    expect(mergeJson.conflicts[0]).toMatchObject({ path: "2", label: "2. Liability" });
     await client.close();
     await server.close();
   });

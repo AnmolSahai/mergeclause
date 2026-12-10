@@ -247,16 +247,16 @@ function commentRight(): DocxBuildInput {
 
 function nestedParagraphs(side: "base" | "left" | "right"): DocxParagraphInput[] {
   const roman = side === "right"
-    ? "(ii) Majority owned subsidiaries qualify if board control exists."
-    : "(ii) Majority owned subsidiaries qualify if control exists.";
+    ? "Majority owned subsidiaries qualify if board control exists."
+    : "Majority owned subsidiaries qualify if control exists.";
   const rnd = side === "left"
     ? "R&D <core> professional services remain in scope."
     : "R&D <core> services remain in scope.";
   return [
-    { paraId: "00000061", text: "1. Definitions", pPrXml: numPr(0) },
-    { paraId: "00000062", text: "1.1 General principles apply to the whole agreement.", pPrXml: numPr(1) },
-    { paraId: "00000063", text: "1.1(a) Subsidiaries are included where control exists.", pPrXml: numPr(2) },
-    { paraId: "00000064", text: "(i) Wholly owned subsidiaries qualify.", pPrXml: numPr(3) },
+    { paraId: "00000061", text: "Definitions", pPrXml: numPr(0) },
+    { paraId: "00000062", text: "General principles apply to the whole agreement.", pPrXml: numPr(1) },
+    { paraId: "00000063", text: "Subsidiaries are included where control exists.", pPrXml: numPr(2) },
+    { paraId: "00000064", text: "Wholly owned subsidiaries qualify.", pPrXml: numPr(3) },
     { paraId: "00000065", text: roman, pPrXml: numPr(3) },
     { paraId: "00000066", text: rnd },
   ];

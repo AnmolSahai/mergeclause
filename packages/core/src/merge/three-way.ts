@@ -26,7 +26,10 @@ import { rewriteParagraphText } from "./run-edit.js";
 export interface MergeConflict {
   id: string;
   paraId?: string;
+  /** Internal clause path (`2`, `p19`). Not shown as the comment's clause name. */
   path: string;
+  /** Heading, clause number, or a short quote of the base text. */
+  label: string;
   baseText: string;
   leftText: string;
   rightText: string;
@@ -151,7 +154,7 @@ export async function mergeDocuments(input: MergeInput): Promise<MergeResult> {
         anchorParaId: plan.paraId,
         text: conflictText({
           id: plan.conflictId,
-          path: plan.left.path,
+          label: clauseConflictLabel(plan.left),
           leftAuthor,
           rightAuthor,
           leftText: plan.left.text,
@@ -426,7 +429,7 @@ function conflictDraft(
     ...(row.base.paraId ? { anchorParaId: row.base.paraId } : {}),
     text: conflictText({
       id: row.conflictId ?? "",
-      path: row.base.path,
+      label: clauseConflictLabel(row.base),
       leftAuthor,
       rightAuthor,
       leftText: left.deleted.has(row.base.id) ? "" : (leftClause?.text ?? ""),
@@ -435,9 +438,53 @@ function conflictDraft(
   };
 }
 
+const SNIPPET_LIMIT = 60;
+
+export function clauseConflictLabel(clause: Pick<Clause, "text" | "body" | "prefixRaw" | "numbering">): string {
+  const title = headingTitle(clause.body || clause.text);
+  if (clause.numbering && title) return `${numberDisplay(clause.prefixRaw, clause.numbering.label)} ${title}`.replace(/\s+/gu, " ");
+  if (clause.numbering) return clause.numbering.label;
+  return quoteSnippet(clause.text);
+}
+
+function numberDisplay(prefixRaw: string, label: string): string {
+  const written = prefixRaw.trim();
+  if (written) return written;
+  if (/^\d+$/u.test(label)) return `${label}.`;
+  return label;
+}
+
+/** First sentence when a numbered clause is "Title. Body", or a short title with no period. */
+function headingTitle(body: string): string | undefined {
+  const flat = body.replace(/\s+/gu, " ").trim();
+  if (!flat) return undefined;
+  const sentence = /^(.{1,60}?)\.\s+\S/u.exec(flat);
+  const titled = sentence?.[1]?.trim();
+  if (titled) return titled;
+  if (flat.length <= SNIPPET_LIMIT && !/[.!?]/u.test(flat)) return flat;
+  return undefined;
+}
+
+function quoteSnippet(text: string): string {
+  const flat = text.replace(/\s+/gu, " ").trim();
+  if (flat.length <= SNIPPET_LIMIT) return `"${flat}"`;
+  let end = SNIPPET_LIMIT;
+  const cut = flat[end] ?? "";
+  const last = flat[end - 1] ?? "";
+  if (isWordChar(last) && isWordChar(cut)) {
+    const space = flat.lastIndexOf(" ", end);
+    if (space >= 40) end = space;
+  }
+  return `"${flat.slice(0, end)}…"`;
+}
+
+function isWordChar(char: string): boolean {
+  return /[\p{L}\p{N}]/u.test(char);
+}
+
 export function conflictText(input: {
   id: string;
-  path: string;
+  label: string;
   leftAuthor: string;
   rightAuthor: string;
   leftText: string;
@@ -445,7 +492,11 @@ export function conflictText(input: {
 }): string {
   const left = proposalSentence(input.leftText);
   const right = proposalSentence(input.rightText);
-  return `Conflict ${input.id}: both sides edited ${input.path}. ${input.leftAuthor} proposed: ${left} ${input.rightAuthor} proposed: ${right}`;
+  return `Conflict ${input.id}: both sides edited ${input.label}. ${input.leftAuthor} proposed: ${left} ${input.rightAuthor} proposed: ${right}`;
+}
+
+export function formatMergeConflicts(conflicts: readonly MergeConflict[]): string {
+  return conflicts.map((conflict) => `Conflict ${conflict.id}: ${conflict.label} (path ${conflict.path})`).join("\n");
 }
 
 function proposalSentence(text: string): string {
@@ -475,6 +526,7 @@ function materializeConflicts(
     const record: MergeConflict = {
       id: row.conflictId,
       path: row.base.path,
+      label: clauseConflictLabel(row.base),
       baseText: row.base.text,
       leftText: left.deleted.has(row.base.id) ? "" : (left.byBase.get(row.base.id)?.text ?? ""),
       rightText: right.deleted.has(row.base.id) ? "" : (right.byBase.get(row.base.id)?.text ?? ""),
@@ -492,6 +544,7 @@ function materializeConflicts(
       conflicts.push({
         id: plan.conflictId,
         path: plan.left.path,
+        label: clauseConflictLabel(plan.left),
         baseText: "",
         leftText: plan.left.text,
         rightText: plan.right.text,

@@ -1,5 +1,6 @@
 import { XMLParser } from "fast-xml-parser";
 import { assignNumbering } from "../ast/numbering.js";
+import { listNumberingForParagraphs } from "../ooxml/word-numbering.js";
 import {
   ClauseSchema,
   type Clause,
@@ -45,10 +46,14 @@ async function parseDocxFile(file: DocxFile): Promise<DocumentAst> {
   const slices = sliceParagraphs(documentXml);
   const accepted = slices.map((slice) => extractParagraphPlainText(slice.xml).accepted);
   const numbered = assignNumbering(accepted);
+  const listed = listNumberingForParagraphs(
+    slices.map((slice) => slice.xml),
+    await file.text("word/numbering.xml"),
+  );
   const seenIds = new Set<string>();
   const clauses: Clause[] = slices.map((slice, index) => {
     const extracted = extractParagraphPlainText(slice.xml);
-    const numbering = numbered[index]?.numbering;
+    const numbering = numbered[index]?.numbering ?? listed[index];
     const clause: Clause = {
       id: uniqueClauseId(slice.paraId, index, seenIds),
       path: numbering?.label ?? `p${index}`,

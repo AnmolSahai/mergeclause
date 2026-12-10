@@ -1,4 +1,4 @@
-import { mkdtemp } from "node:fs/promises";
+import { mkdtemp, readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
@@ -56,6 +56,11 @@ describe("cli", () => {
     );
     expect(mergeCode).toBe(2);
     expect(merge.out).toContain("1 conflict");
+    expect(merge.out).toContain("Conflict 1: 2. Liability (path 2)");
+    const conflicts = JSON.parse(await readFile(join(outDir, "conflicts.json"), "utf8")) as {
+      conflicts: Array<{ path: string; label: string }>;
+    };
+    expect(conflicts.conflicts[0]).toMatchObject({ path: "2", label: "2. Liability" });
   });
 });
 

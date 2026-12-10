@@ -1,8 +1,7 @@
-import { diff_match_patch } from "diff-match-patch";
 import { escapeAttr, escapeXml } from "../ooxml/xml.js";
 import { extractParagraphPlainText, replaceParagraphBody, splitParagraph } from "../ooxml/paragraphs.js";
 import { revisionRuns } from "./ooxml-writer.js";
-import { diffText } from "../diff/token-diff.js";
+import { diffText, type TextHunk } from "../diff/token-diff.js";
 
 interface RunSeg {
   kind: "run";
@@ -115,10 +114,7 @@ function runProperties(runXml: string): string {
 }
 
 function rebuildInner(segs: readonly Seg[], base: string, next: string, author: string, date: string): string {
-  const engine = new diff_match_patch();
-  const raw = engine.diff_main(base, next);
-  engine.diff_cleanupSemantic(raw);
-  const diffs = raw.filter((entry) => entry[1].length > 0);
+  const diffs = diffText(base, next);
   let out = "";
   let di = 0;
   let off = 0;
@@ -126,8 +122,8 @@ function rebuildInner(segs: readonly Seg[], base: string, next: string, author: 
   let emittedRunEnd = -1;
 
   const emitInsertsAt = (pos: number): void => {
-    while (di < diffs.length && diffs[di]?.[0] === 1 && basePos === pos) {
-      out += insertedRun(diffs[di]?.[1] ?? "", rPrAt(segs, pos), author, date);
+    while (di < diffs.length && diffs[di]?.op === "insert" && basePos === pos) {
+      out += insertedRun(diffs[di]?.text ?? "", rPrAt(segs, pos), author, date);
       di += 1;
       off = 0;
     }
@@ -143,18 +139,18 @@ function rebuildInner(segs: readonly Seg[], base: string, next: string, author: 
     if (emittedRunEnd !== seg.start) emitInsertsAt(seg.start);
     let local = 0;
     while (local < seg.text.length) {
-      const current = diffs[di];
+      const current: TextHunk | undefined = diffs[di];
       if (!current) break;
-      const op = current[0];
-      const chunk = current[1];
-      if (op === 1) {
+      const op = current.op;
+      const chunk = current.text;
+      if (op === "insert") {
         emitInsertsAt(basePos);
         continue;
       }
       const take = Math.min(chunk.length - off, seg.text.length - local);
       const text = seg.text.slice(local, local + take);
-      if (op === 0 && local === 0 && take === seg.text.length) out += seg.xml;
-      else if (op === 0) out += runXml(seg.open, seg.rPr, text, false);
+      if (op === "equal" && local === 0 && take === seg.text.length) out += seg.xml;
+      else if (op === "equal") out += runXml(seg.open, seg.rPr, text, false);
       else {
         out += `<w:del w:id="__REV__" w:author="${escapeAttr(author)}" w:date="${escapeAttr(date)}">${runXml(seg.open, seg.rPr, text, true)}</w:del>`;
       }

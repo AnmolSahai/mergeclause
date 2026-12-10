@@ -5,14 +5,16 @@ import {
   PRODUCT_SLUG,
   PRODUCT_VERSION,
   blameFile,
+  formatMergeConflicts,
   formatSemanticDiff,
   formatViolations,
   licenseStatus,
   lintFile,
   mergeFiles,
   semanticDiffFiles,
+  type MergeResult,
+  type ResolutionChoice,
 } from "mergeclause-core";
-import type { ResolutionChoice } from "mergeclause-core";
 
 export const TOOL_NAMES = [
   "doc_semantic_diff",
@@ -65,7 +67,7 @@ export function createServer(): McpServer {
         ...(rightAuthor ? { rightAuthor } : {}),
         ...(conflictsPath ? { conflictsPath } : {}),
       });
-      return textResult(JSON.stringify(publicMerge(result), null, 2));
+      return textResult(mergeToolText(result));
     },
   );
 
@@ -97,7 +99,7 @@ export function createServer(): McpServer {
         ...(rightAuthor ? { rightAuthor } : {}),
         ...(conflictsPath ? { conflictsPath } : {}),
       });
-      return textResult(JSON.stringify(publicMerge(result), null, 2));
+      return textResult(mergeToolText(result));
     },
   );
 
@@ -161,6 +163,12 @@ export async function serveStdio(): Promise<void> {
 
 function textResult(text: string): { content: Array<{ type: "text"; text: string }> } {
   return { content: [{ type: "text", text }] };
+}
+
+function mergeToolText(result: MergeResult): string {
+  const body = JSON.stringify(publicMerge(result), null, 2);
+  const summary = formatMergeConflicts(result.conflicts);
+  return summary ? `${summary}\n\n${body}` : body;
 }
 
 function publicMerge(result: { conflicts: unknown[]; untouchedParaIds: string[]; revisionIds: number[]; revisionIdsMonotonic: boolean; commentIds: string[] }): unknown {

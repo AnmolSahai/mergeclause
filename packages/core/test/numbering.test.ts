@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { assignNumbering, classifyParen } from "../src/ast/numbering.js";
+import { listNumberingForParagraphs } from "../src/ooxml/word-numbering.js";
+import { numPr } from "../src/ooxml/build-docx.js";
 import { PRODUCT_SLUG } from "../src/product.js";
 import { readFileSync } from "node:fs";
 import { planRevisionIds } from "../src/ooxml/revision-ids.js";
@@ -29,6 +31,25 @@ describe("numbering", () => {
     expect(numbered[3]?.numbering?.inherited).toBe(true);
     expect(numbered[2]?.body).toBe("Subsidiaries are included.");
     expect(numbered[7]?.body).toBe("12 months of fees are due on invoice.");
+  });
+
+  it("stacks Word list numbering when the paragraph text has no label", () => {
+    const numbering = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<w:numbering xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:abstractNum w:abstractNumId="0"><w:lvl w:ilvl="0"><w:start w:val="1"/><w:numFmt w:val="decimal"/><w:lvlText w:val="%1."/></w:lvl><w:lvl w:ilvl="1"><w:start w:val="1"/><w:numFmt w:val="decimal"/><w:lvlText w:val="%1.%2"/></w:lvl><w:lvl w:ilvl="2"><w:start w:val="1"/><w:numFmt w:val="lowerLetter"/><w:lvlText w:val="(%3)"/></w:lvl><w:lvl w:ilvl="3"><w:start w:val="1"/><w:numFmt w:val="lowerRoman"/><w:lvlText w:val="(%4)"/></w:lvl></w:abstractNum><w:num w:numId="1"><w:abstractNumId w:val="0"/></w:num></w:numbering>`;
+    const paragraphs = [
+      `<w:p>${numPr(0)}<w:r><w:t>Definitions</w:t></w:r></w:p>`,
+      `<w:p>${numPr(1)}<w:r><w:t>General principles apply.</w:t></w:r></w:p>`,
+      `<w:p>${numPr(2)}<w:r><w:t>Subsidiaries are included.</w:t></w:r></w:p>`,
+      `<w:p>${numPr(3)}<w:r><w:t>Wholly owned subsidiaries qualify.</w:t></w:r></w:p>`,
+      `<w:p>${numPr(3)}<w:r><w:t>Majority owned subsidiaries qualify.</w:t></w:r></w:p>`,
+    ];
+    expect(listNumberingForParagraphs(paragraphs, numbering).map((item) => item?.label ?? null)).toEqual([
+      "1",
+      "1.1",
+      "1.1(a)",
+      "1.1(a)(i)",
+      "1.1(a)(ii)",
+    ]);
   });
 
   it("treats (i) after (h) as an alpha letter and (ii) as roman", () => {

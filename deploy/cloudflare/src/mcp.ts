@@ -4,8 +4,10 @@ import { z } from "zod";
 import {
   PRODUCT_SLUG,
   PRODUCT_VERSION,
+  formatMergeConflicts,
   formatSemanticDiff,
   formatViolations,
+  type MergeResult,
   type ResolutionChoice,
 } from "../../../packages/core/src/index.js";
 import { base64ToBytes, bytesToBase64 } from "./bytes.js";
@@ -112,7 +114,7 @@ function createByteServer(usage?: () => Promise<HostedUsageReport>): McpServer {
           ...(date ? { date } : {}),
         },
       );
-      return textResult(JSON.stringify({ ...publicMerge(result), docxBase64: bytesToBase64(result.docx) }, null, 2));
+      return textResult(mergeToolText(result));
     },
   );
 
@@ -145,7 +147,7 @@ function createByteServer(usage?: () => Promise<HostedUsageReport>): McpServer {
           ...(date ? { date } : {}),
         },
       );
-      return textResult(JSON.stringify({ ...publicMerge(result), docxBase64: bytesToBase64(result.docx) }, null, 2));
+      return textResult(mergeToolText(result));
     },
   );
 
@@ -171,6 +173,12 @@ function createByteServer(usage?: () => Promise<HostedUsageReport>): McpServer {
   );
 
   return server;
+}
+
+function mergeToolText(result: MergeResult): string {
+  const body = JSON.stringify({ ...publicMerge(result), docxBase64: bytesToBase64(result.docx) }, null, 2);
+  const summary = formatMergeConflicts(result.conflicts);
+  return summary ? `${summary}\n\n${body}` : body;
 }
 
 function publicMerge(result: { conflicts: unknown[]; untouchedParaIds: string[]; revisionIds: number[]; revisionIdsMonotonic: boolean; commentIds: string[] }): {
