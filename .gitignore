@@ -5,6 +5,10 @@ coverage/
 .DS_Store
 *.log
 torture-tests/out/
+stress-out/
+corpus-cache/
+.stryker-tmp/
+reports/
 torture-tests/fixtures/
 .mergeclause/
 lo-profile/

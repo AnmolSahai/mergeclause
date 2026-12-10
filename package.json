@@ -15,6 +15,10 @@
     "license-check": "node scripts/check-licenses.mjs",
     "word-gate": "tsx scripts/word-gate.ts",
     "bench:02": "tsx scripts/bench-02.ts",
+    "fuzz:deep": "tsx scripts/fuzz-deep.ts",
+    "corpus:deep": "tsx scripts/corpus-deep.ts",
+    "perf:contracts": "tsx scripts/perf-contracts.ts",
+    "fuzz:pdf": "tsx scripts/fuzz-pdf.ts",
     "generate-fixtures": "tsx torture-tests/generate.ts",
     "mergeclause": "tsx packages/cli/src/index.ts"
   },

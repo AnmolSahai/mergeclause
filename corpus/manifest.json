@@ -1,0 +1,100 @@
+{
+  "fetchedAtTestTime": true,
+  "doNotCommitBinaries": true,
+  "sources": [
+    {
+      "id": "python-docx",
+      "license": "MIT",
+      "licenseUrl": "https://github.com/python-openxml/python-docx/blob/master/LICENSE",
+      "origin": "https://github.com/python-openxml/python-docx",
+      "note": "Test documents shipped with python-docx. Real OOXML packages used by that project's suite.",
+      "files": [
+        "https://raw.githubusercontent.com/python-openxml/python-docx/master/tests/test_files/test.docx",
+        "https://raw.githubusercontent.com/python-openxml/python-docx/master/tests/test_files/having-images.docx",
+        "https://raw.githubusercontent.com/python-openxml/python-docx/master/tests/test_files/blk-inner-content.docx",
+        "https://raw.githubusercontent.com/python-openxml/python-docx/master/tests/test_files/sct-inner-content.docx"
+      ]
+    },
+    {
+      "id": "mammoth",
+      "license": "BSD-2-Clause",
+      "licenseUrl": "https://github.com/mwilliamson/mammoth.js/blob/master/LICENSE",
+      "origin": "https://github.com/mwilliamson/mammoth.js",
+      "note": "mammoth.js test-data documents, including tables, lists, comments, footnotes, and endnotes.",
+      "files": [
+        "https://raw.githubusercontent.com/mwilliamson/mammoth.js/master/test/test-data/single-paragraph.docx",
+        "https://raw.githubusercontent.com/mwilliamson/mammoth.js/master/test/test-data/simple-list.docx",
+        "https://raw.githubusercontent.com/mwilliamson/mammoth.js/master/test/test-data/tables.docx",
+        "https://raw.githubusercontent.com/mwilliamson/mammoth.js/master/test/test-data/comments.docx",
+        "https://raw.githubusercontent.com/mwilliamson/mammoth.js/master/test/test-data/footnotes.docx",
+        "https://raw.githubusercontent.com/mwilliamson/mammoth.js/master/test/test-data/endnotes.docx",
+        "https://raw.githubusercontent.com/mwilliamson/mammoth.js/master/test/test-data/underline.docx",
+        "https://raw.githubusercontent.com/mwilliamson/mammoth.js/master/test/test-data/strikethrough.docx",
+        "https://raw.githubusercontent.com/mwilliamson/mammoth.js/master/test/test-data/text-box.docx",
+        "https://raw.githubusercontent.com/mwilliamson/mammoth.js/master/test/test-data/utf8-bom.docx",
+        "https://raw.githubusercontent.com/mwilliamson/mammoth.js/master/test/test-data/strict-format.docx"
+      ]
+    },
+    {
+      "id": "docx4j",
+      "license": "Apache-2.0",
+      "licenseUrl": "https://github.com/plutext/docx4j/blob/master/LICENSE",
+      "origin": "https://github.com/plutext/docx4j",
+      "note": "Sample and test documents from docx4j, authored for Word 2010-era OOXML.",
+      "files": [
+        "https://raw.githubusercontent.com/plutext/docx4j/master/docx4j-core-tests/src/test/resources/2010/2010-sample1.docx",
+        "https://raw.githubusercontent.com/plutext/docx4j/master/docs/headers_footers.docx",
+        "https://raw.githubusercontent.com/plutext/docx4j/master/docs/Bookmark_crossrefs.docx",
+        "https://raw.githubusercontent.com/plutext/docx4j/master/docx4j-core-tests/src/test/resources/2010/2010-mcAlternateContent.docx",
+        "https://raw.githubusercontent.com/plutext/docx4j/master/docx4j-core-tests/src/test/resources/AlteredParts/comments-one.docx",
+        "https://raw.githubusercontent.com/plutext/docx4j/master/docx4j-core-tests/src/test/java/org/docx4j/model/listnumbering/NumberingIndents.docx"
+      ]
+    },
+    {
+      "id": "libreoffice",
+      "license": "MPL-2.0",
+      "licenseUrl": "https://www.libreoffice.org/about-us/licenses/",
+      "origin": "https://github.com/LibreOffice/core/tree/master/sw/qa/extras/ooxmlexport/data",
+      "note": "Writer OOXML export/import fixtures from LibreOffice core. A sample of files that exist on master; missing URLs are skipped.",
+      "files": [
+        "https://raw.githubusercontent.com/LibreOffice/core/master/sw/qa/extras/ooxmlexport/data/090716_Studentische_Arbeit_VWS.docx",
+        "https://raw.githubusercontent.com/LibreOffice/core/master/sw/qa/extras/ooxmlexport/data/tdf123636.docx",
+        "https://raw.githubusercontent.com/LibreOffice/core/master/sw/qa/extras/ooxmlimport/data/tdf128605.docx",
+        "https://raw.githubusercontent.com/LibreOffice/core/master/desktop/qa/data/blank_text.docx",
+        "https://raw.githubusercontent.com/LibreOffice/core/master/desktop/qa/data/ThemeDocument.docx"
+      ]
+    },
+    {
+      "id": "open-xml-sdk",
+      "license": "MIT",
+      "licenseUrl": "https://github.com/dotnet/Open-XML-SDK/blob/main/LICENSE",
+      "origin": "https://github.com/dotnet/Open-XML-SDK",
+      "note": "The SDK repository does not commit a general .docx corpus; its tests build packages in memory. No files are fetched. Listed so the gap is explicit.",
+      "files": []
+    },
+    {
+      "id": "common-paper",
+      "license": "CC-BY-4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "origin": "https://commonpaper.com/standards/cloud-service-agreement/",
+      "note": "Cloud Service Agreement cover page and standard terms, already committed under torture-tests/09-real-world-msa/base.docx.",
+      "localFiles": ["torture-tests/09-real-world-msa/base.docx"]
+    },
+    {
+      "id": "bonterms",
+      "license": "CC-BY-4.0",
+      "licenseUrl": "https://bonterms.com/download-center/",
+      "origin": "https://bonterms.com/download-center/",
+      "note": "Bonterms publishes the standard agreements as HTML/PDF under CC BY 4.0, and example cover pages as .docx under CC0 or CC BY depending on the resource. No stable raw .docx URL was verified, so none are fetched or committed.",
+      "files": []
+    },
+    {
+      "id": "us-government",
+      "license": "US-public-domain",
+      "licenseUrl": "https://www.usa.gov/government-works",
+      "origin": "https://www.acquisition.gov/far/52.212-4",
+      "note": "FAR 52.212-4 and the common federal contract templates checked for this run are published as HTML or PDF, not as a redistributable .docx. No file is fetched.",
+      "files": []
+    }
+  ]
+}

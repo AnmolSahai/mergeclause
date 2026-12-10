@@ -1,0 +1,42 @@
+name: deep
+
+on:
+  workflow_dispatch:
+
+jobs:
+  deep:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.33.4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+
+      - name: Install LibreOffice and Poppler
+        run: sudo apt-get update && sudo DEBIAN_FRONTEND=noninteractive apt-get install -y libreoffice-writer poppler-utils
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Deep fuzz
+        run: pnpm run fuzz:deep
+
+      - name: Real-world corpus
+        run: pnpm run corpus:deep
+
+      - name: Contract performance
+        run: pnpm run perf:contracts
+
+      - name: PDF fuzz
+        run: pnpm run fuzz:pdf

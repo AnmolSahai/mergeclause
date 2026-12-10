@@ -1,4 +1,6 @@
 import { diff_match_patch } from "diff-match-patch";
+import { MergeclauseError } from "../errors.js";
+import { PACKAGE_LIMITS } from "../ooxml/limits.js";
 
 export interface TextHunk {
   op: "equal" | "insert" | "delete";
@@ -27,10 +29,13 @@ function diffTokens(before: string, after: string): TextHunk[] {
       let id = vocab.get(token);
       if (id === undefined) {
         id = vocab.size;
+        if (id >= PACKAGE_LIMITS.maxUniqueTokens) {
+          throw new MergeclauseError(`text has more than ${PACKAGE_LIMITS.maxUniqueTokens} distinct tokens`, 3, "invalid");
+        }
         vocab.set(token, id);
         reverse[id] = token;
       }
-      encoded += String.fromCodePoint(0x100 + id);
+      encoded += tokenChar(id);
     }
     return encoded;
   };
@@ -45,8 +50,7 @@ function diffTokens(before: string, after: string): TextHunk[] {
   for (const [op, chunk] of diffs) {
     let text = "";
     for (const char of chunk) {
-      const id = (char.codePointAt(0) ?? 0x100) - 0x100;
-      text += reverse[id] ?? "";
+      text += reverse[tokenId(char)] ?? "";
     }
     if (!text) continue;
     pushHunk(hunks, { op: opToKind(op), text });
@@ -106,6 +110,20 @@ function pushHunk(out: TextHunk[], hunk: TextHunk): void {
   const prev = out[out.length - 1];
   if (prev && prev.op === hunk.op) prev.text += hunk.text;
   else out.push({ op: hunk.op, text: hunk.text });
+}
+
+/** One BMP scalar per token. The surrogate block is skipped so a token cannot be split. */
+function tokenChar(id: number): string {
+  let code = 0x100 + id;
+  if (code >= 0xd800) code += 0x800;
+  if (code > 0xffff) throw new MergeclauseError(`text has more than ${PACKAGE_LIMITS.maxUniqueTokens} distinct tokens`, 3, "invalid");
+  return String.fromCharCode(code);
+}
+
+function tokenId(char: string): number {
+  let code = char.charCodeAt(0);
+  if (code >= 0xe000) code -= 0x800;
+  return code - 0x100;
 }
 
 function opToKind(op: number): TextHunk["op"] {

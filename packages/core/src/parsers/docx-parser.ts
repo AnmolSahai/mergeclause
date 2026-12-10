@@ -11,7 +11,9 @@ import {
 import { extractCrossRefs, extractDefinitions } from "../ast/terms.js";
 import { MergeclauseError } from "../errors.js";
 import { DocxFile } from "../ooxml/docx-file.js";
+import { estimatedPageBreaks, longestTextNode, PACKAGE_LIMITS } from "../ooxml/limits.js";
 import { commentAnchorIds, extractParagraphPlainText, paragraphSlots, sliceParagraphs } from "../ooxml/paragraphs.js";
+import { assertWellFormed } from "../ooxml/xml.js";
 
 const xmlParser = new XMLParser({
   ignoreAttributes: false,
@@ -43,13 +45,21 @@ export async function parseDocxBuffer(buf: Uint8Array): Promise<ParsedDocx> {
 async function parseDocxFile(file: DocxFile): Promise<DocumentAst> {
   const documentXml = await file.text("word/document.xml");
   if (!documentXml) throw new MergeclauseError("docx is missing word/document.xml", 3, "invalid");
+  assertDocumentBounds(documentXml);
+  assertWellFormed(documentXml, "word/document.xml");
+  const commentsXml = await file.text("word/comments.xml");
+  const numberingXml = await file.text("word/numbering.xml");
+  const peopleXml = await file.text("word/people.xml");
+  if (commentsXml) assertWellFormed(commentsXml, "word/comments.xml");
+  if (numberingXml) assertWellFormed(numberingXml, "word/numbering.xml");
+  if (peopleXml) assertWellFormed(peopleXml, "word/people.xml");
   const slices = sliceParagraphs(documentXml);
   const slots = paragraphSlots(documentXml);
   const accepted = slices.map((slice) => extractParagraphPlainText(slice.xml).accepted);
   const numbered = assignNumbering(accepted);
   const listed = listNumberingForParagraphs(
     slices.map((slice) => slice.xml),
-    await file.text("word/numbering.xml"),
+    numberingXml,
   );
   const seenIds = new Set<string>();
   const clauses: Clause[] = slices.map((slice, index) => {
@@ -73,7 +83,7 @@ async function parseDocxFile(file: DocxFile): Promise<DocumentAst> {
     if (numbering) clause.numbering = numbering;
     return ClauseSchema.parse(clause);
   });
-  const comments = parseComments(await file.text("word/comments.xml"));
+  const comments = parseComments(commentsXml);
   const anchors = new Map<string, string>();
   for (const clause of clauses) {
     if (!clause.rawXml || !clause.paraId) continue;
@@ -83,7 +93,7 @@ async function parseDocxFile(file: DocxFile): Promise<DocumentAst> {
     const anchor = anchors.get(comment.id);
     if (anchor) comment.anchorParaId = anchor;
   }
-  const people = parsePeople(await file.text("word/people.xml"));
+  const people = parsePeople(peopleXml);
   return { source: "docx", clauses, comments, people };
 }
 
@@ -103,9 +113,27 @@ function uniqueClauseId(paraId: string | undefined, index: number, seen: Set<str
   return id;
 }
 
+function assertDocumentBounds(xml: string): void {
+  if (xml.length > PACKAGE_LIMITS.maxDocumentXmlChars) {
+    throw new MergeclauseError(`word/document.xml exceeds ${PACKAGE_LIMITS.maxDocumentXmlChars} characters`, 3, "invalid");
+  }
+  const paragraphs = xml.match(/<w:p(?=[\s>/])/g)?.length ?? 0;
+  if (paragraphs > PACKAGE_LIMITS.maxParagraphs) {
+    throw new MergeclauseError(`docx has ${paragraphs} paragraphs; limit is ${PACKAGE_LIMITS.maxParagraphs}`, 3, "invalid");
+  }
+  const breaks = estimatedPageBreaks(xml);
+  if (breaks > PACKAGE_LIMITS.maxPageBreaks) {
+    throw new MergeclauseError(`docx has ${breaks} page breaks; limit is ${PACKAGE_LIMITS.maxPageBreaks}`, 3, "invalid");
+  }
+  const textNode = longestTextNode(xml);
+  if (textNode > PACKAGE_LIMITS.maxTextNodeChars) {
+    throw new MergeclauseError(`docx text run exceeds ${PACKAGE_LIMITS.maxTextNodeChars} characters`, 3, "invalid");
+  }
+}
+
 function parseComments(xml: string | undefined): CommentModel[] {
   if (!xml) return [];
-  const parsed = xmlParser.parse(xml) as Record<string, unknown>;
+  const parsed = parseXmlTree(xml, "word/comments.xml");
   const root = asRecord(parsed["comments"]);
   const comments = asArray(root?.["comment"]);
   return comments.map((node) => {
@@ -134,7 +162,7 @@ function parseComments(xml: string | undefined): CommentModel[] {
 
 function parsePeople(xml: string | undefined): PersonModel[] {
   if (!xml) return [];
-  const parsed = xmlParser.parse(xml) as Record<string, unknown>;
+  const parsed = parseXmlTree(xml, "word/people.xml");
   const root = asRecord(parsed["people"]);
   return asArray(root?.["person"]).map((node) => {
     const record = asRecord(node) ?? {};
@@ -146,6 +174,16 @@ function parsePeople(xml: string | undefined): PersonModel[] {
     if (typeof user === "string") person.userId = user;
     return person;
   });
+}
+
+function parseXmlTree(xml: string, label: string): Record<string, unknown> {
+  try {
+    return xmlParser.parse(xml) as Record<string, unknown>;
+  } catch (error) {
+    if (error instanceof MergeclauseError) throw error;
+    const message = error instanceof Error ? error.message : "invalid XML";
+    throw new MergeclauseError(`${label} is not well-formed XML (${message})`, 3, "invalid");
+  }
 }
 
 function collectText(node: unknown): string {

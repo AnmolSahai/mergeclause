@@ -161,4 +161,15 @@ describe("worker", () => {
     const calledBody = (await called.json()) as { result: { content: Array<{ text: string }> } };
     expect(calledBody.result.content[0]?.text).toContain(oracle.case02.text.trim());
   });
+
+  it("rejects a non-docx upload with the shared package error", async () => {
+    const form = new FormData();
+    const fake = new File([Uint8Array.from([1, 2, 3, 4])], "notes.docx");
+    form.set("left", fake);
+    form.set("right", fake);
+    const response = await call("/diff", { method: "POST", body: form });
+    expect(response.status).toBe(400);
+    const body = (await response.json()) as { error: string };
+    expect(body.error).toMatch(/not a \.docx package/);
+  });
 });

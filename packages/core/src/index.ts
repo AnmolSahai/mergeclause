@@ -25,6 +25,7 @@ export { canonicalCompareText, cleanExtractedText, expandLigatures, negationToke
 export { extractCapitalizedUses, extractCrossRefs, extractDefinitions } from "./ast/terms.js";
 export { buildDocx, numPr, type DocxBuildInput, type DocxCommentInput, type DocxParagraphInput } from "./ooxml/build-docx.js";
 export { DocxFile } from "./ooxml/docx-file.js";
+export { PACKAGE_LIMITS } from "./ooxml/limits.js";
 export { extractParagraphPlainText, sliceParagraphs } from "./ooxml/paragraphs.js";
 export { planRevisionIds, collectRevisionIds } from "./ooxml/revision-ids.js";
 export { parseDocx, parseDocxBuffer, type ParsedDocx } from "./parsers/docx-parser.js";

@@ -1,5 +1,5 @@
 import { MergeclauseError } from "../errors.js";
-import { escapeAttr, escapeXml } from "./xml.js";
+import { decodeXml, escapeAttr, escapeXml } from "./xml.js";
 
 export interface ParaSlice {
   index: number;
@@ -165,7 +165,7 @@ export function extractParagraphPlainText(xml: string): { accepted: string; hasT
   for (const token of tokens) {
     if (!token.startsWith("<")) {
       const inText = stack.includes("w:t") || stack.includes("w:delText");
-      if (inText && !stack.includes("w:del") && !stack.includes("w:moveFrom")) accepted += decodeXmlLocal(token);
+      if (inText && !stack.includes("w:del") && !stack.includes("w:moveFrom")) accepted += decodeXml(token);
       continue;
     }
     if (token.startsWith("<!--") || token.startsWith("<![")) continue;
@@ -189,25 +189,3 @@ export function extractParagraphPlainText(xml: string): { accepted: string; hasT
   return { accepted, hasTrackedChanges };
 }
 
-function decodeXmlLocal(input: string): string {
-  return input.replace(/&(#[0-9]+|#x[0-9a-fA-F]+|amp|lt|gt|quot|apos);/g, (entity) => {
-    switch (entity) {
-      case "&amp;":
-        return "&";
-      case "&lt;":
-        return "<";
-      case "&gt;":
-        return ">";
-      case "&quot;":
-        return "\"";
-      case "&apos;":
-        return "'";
-      default: {
-        if (entity.startsWith("&#x") || entity.startsWith("&#X")) {
-          return String.fromCodePoint(Number.parseInt(entity.slice(3, -1), 16));
-        }
-        return String.fromCodePoint(Number.parseInt(entity.slice(2, -1), 10));
-      }
-    }
-  });
-}

@@ -1,6 +1,6 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
-import { alignClauses } from "../diff/align.js";
+import { ALIGN_MATCH_THRESHOLD, alignClauses, jaccard, shingles } from "../diff/align.js";
 import type { Clause, CommentModel, ResolutionChoice } from "../ast/schema.js";
 import { canonicalCompareText } from "../ast/text.js";
 import { MergeclauseError } from "../errors.js";
@@ -176,13 +176,17 @@ export async function mergeDocuments(input: MergeInput): Promise<MergeResult> {
     if (row.status !== "conflict" || !row.conflictId) continue;
     extras.push(conflictDraft(row, leftView, rightView, leftAuthor, rightAuthor, date));
   }
-  for (const plans of insertPlans.values()) {
+  const paraIdOfAnchor = new Map(input.base.ast.clauses.flatMap((clause) => (clause.paraId ? [[clause.id, clause.paraId] as const] : [])));
+  const firstParaId = input.base.ast.clauses.find((clause) => clause.paraId)?.paraId;
+  for (const [anchor, plans] of insertPlans) {
+    const host = anchor === null ? firstParaId : paraIdOfAnchor.get(anchor);
     for (const plan of plans) {
       if (plan.type !== "conflict") continue;
+      const anchorParaId = host ?? plan.paraId;
       extras.push({
         author: PRODUCT_TITLE,
         date,
-        anchorParaId: plan.paraId,
+        ...(anchorParaId ? { anchorParaId } : {}),
         text: conflictText({
           id: plan.conflictId,
           label: clauseConflictLabel(plan.left),
@@ -214,7 +218,8 @@ export async function mergeDocuments(input: MergeInput): Promise<MergeResult> {
   const untouchedParaIds: string[] = [];
   const leading = insertPlans.get(null) ?? [];
   for (const plan of leading) {
-    pieces.push(renderInsert(plan, leftAuthor, rightAuthor, date, usedParaIds, newCommentsByPara));
+    const rendered = renderInsert(plan, leftAuthor, rightAuthor, date, usedParaIds, newCommentsByPara);
+    if (rendered) pieces.push(rendered);
   }
   for (const row of rows) {
     const paraId = row.base.paraId;
@@ -224,7 +229,7 @@ export async function mergeDocuments(input: MergeInput): Promise<MergeResult> {
     if (piece.frozen && paraId) untouchedParaIds.push(paraId);
     for (const plan of insertPlans.get(row.base.id) ?? []) {
       const rendered = renderInsert(plan, leftAuthor, rightAuthor, date, usedParaIds, newCommentsByPara);
-      pieces.push({ ...rendered, anchor: row.base.index });
+      if (rendered) pieces.push({ ...rendered, anchor: row.base.index });
     }
   }
 
@@ -237,7 +242,7 @@ export async function mergeDocuments(input: MergeInput): Promise<MergeResult> {
     throw new MergeclauseError("merge produced duplicate w:ins/w:del ids", 3, "invalid");
   }
   const file = await DocxFile.fromBuffer(await input.base.file.toBuffer());
-  file.setText("word/document.xml", documentXml);
+  file.setText("word/document.xml", ensureDocumentNamespaces(documentXml));
   warnings.push(
     ...(await mergeStoryParts({
       base: file,
@@ -267,6 +272,17 @@ export async function mergeDocuments(input: MergeInput): Promise<MergeResult> {
     revisionIdsMonotonic: rewritten.monotonic && isMonotonic(revisionIds),
     commentIds: mergedComments.comments.map((comment) => comment.id),
   };
+}
+
+const W14_NS = "http://schemas.microsoft.com/office/word/2010/wordml";
+
+/** Inserted paragraphs carry w14:paraId. A source document that never declared w14 is otherwise invalid. */
+function ensureDocumentNamespaces(xml: string): string {
+  if (!/\bw14:/.test(xml)) return xml;
+  return xml.replace(/<w:document\b([^>]*)>/, (open: string, attrs: string) => {
+    if (attrs.includes("xmlns:w14=")) return open;
+    return `<w:document${attrs} xmlns:w14="${W14_NS}">`;
+  });
 }
 
 function isMonotonic(ids: readonly number[]): boolean {
@@ -337,17 +353,17 @@ function classifyRow(base: Clause, left: SideView, right: SideView): Row {
   }
   const leftDeleted = left.deleted.has(base.id);
   const rightDeleted = right.deleted.has(base.id);
-  const leftBody = leftDeleted ? null : canonicalCompareText(left.byBase.get(base.id)?.body ?? base.body);
-  const rightBody = rightDeleted ? null : canonicalCompareText(right.byBase.get(base.id)?.body ?? base.body);
-  const baseBody = canonicalCompareText(base.body);
-  const leftChanged = leftDeleted || leftBody !== baseBody;
-  const rightChanged = rightDeleted || rightBody !== baseBody;
+  const leftText = leftDeleted ? null : canonicalCompareText(left.byBase.get(base.id)?.text ?? base.text);
+  const rightText = rightDeleted ? null : canonicalCompareText(right.byBase.get(base.id)?.text ?? base.text);
+  const baseText = canonicalCompareText(base.text);
+  const leftChanged = leftDeleted || leftText !== baseText;
+  const rightChanged = rightDeleted || rightText !== baseText;
   let status: RowStatus;
   if (!leftChanged && !rightChanged) status = "unchanged";
   else if (leftChanged && !rightChanged) status = leftDeleted ? "deleted-left" : "left";
   else if (!leftChanged && rightChanged) status = rightDeleted ? "deleted-right" : "right";
   else if (leftDeleted && rightDeleted) status = "deleted-both";
-  else if (leftBody !== null && leftBody === rightBody) status = "both-same";
+  else if (leftText !== null && leftText === rightText) status = "both-same";
   else status = "conflict";
   return { base, status, leftDeleted, rightDeleted };
 }
@@ -356,15 +372,73 @@ function planInserts(left: SideView, right: SideView, anchor: string | null): In
   const leftIns = left.inserts.filter((item) => item.afterBaseId === anchor).map((item) => item.clause);
   const rightIns = right.inserts.filter((item) => item.afterBaseId === anchor).map((item) => item.clause);
   if (leftIns.length === 0 && rightIns.length === 0) return [];
-  return alignClauses(leftIns, rightIns).map((alignment) => {
-    if (alignment.left && alignment.right) {
-      const same = canonicalCompareText(alignment.left.body) === canonicalCompareText(alignment.right.body);
-      if (same) return { type: "insert", clause: alignment.left, author: "left" } as InsertPlan;
-      return { type: "conflict", left: alignment.left, right: alignment.right, conflictId: "", paraId: "" };
+  // One side's own order is the author's order. Both sides are sorted by text so
+  // merge(base, L, R) and merge(base, R, L) accept the same paragraph sequence.
+  if (leftIns.length === 0) return rightIns.map((clause) => ({ type: "insert", clause, author: "right" }));
+  if (rightIns.length === 0) return leftIns.map((clause) => ({ type: "insert", clause, author: "left" }));
+  if (sameTextSequence(leftIns, rightIns)) return leftIns.map((clause) => ({ type: "insert", clause, author: "left" }));
+  const plans = pairInsertedClauses(leftIns, rightIns);
+  plans.sort((a, b) => compareText(insertSortKey(a), insertSortKey(b)));
+  return plans;
+}
+
+function sameTextSequence(left: readonly Clause[], right: readonly Clause[]): boolean {
+  if (left.length !== right.length) return false;
+  return left.every((clause, index) => canonicalCompareText(clause.text) === canonicalCompareText(right[index]?.text ?? ""));
+}
+
+function pairInsertedClauses(left: readonly Clause[], right: readonly Clause[]): InsertPlan[] {
+  const candidates: Array<{ leftIndex: number; rightIndex: number; score: number; key: string }> = [];
+  for (let leftIndex = 0; leftIndex < left.length; leftIndex += 1) {
+    const leftClause = left[leftIndex];
+    if (!leftClause) continue;
+    const leftKey = canonicalCompareText(leftClause.text);
+    for (let rightIndex = 0; rightIndex < right.length; rightIndex += 1) {
+      const rightClause = right[rightIndex];
+      if (!rightClause) continue;
+      const rightKey = canonicalCompareText(rightClause.text);
+      const score = leftKey === rightKey ? 1 : jaccard(shingles(leftKey), shingles(rightKey));
+      if (score < ALIGN_MATCH_THRESHOLD) continue;
+      const key = leftKey < rightKey ? `${leftKey}\n${rightKey}` : `${rightKey}\n${leftKey}`;
+      candidates.push({ leftIndex, rightIndex, score, key });
     }
-    if (alignment.left) return { type: "insert", clause: alignment.left, author: "left" };
-    return { type: "insert", clause: alignment.right!, author: "right" };
+  }
+  candidates.sort((a, b) => b.score - a.score || compareText(a.key, b.key));
+  const usedLeft = new Set<number>();
+  const usedRight = new Set<number>();
+  const plans: InsertPlan[] = [];
+  for (const candidate of candidates) {
+    if (usedLeft.has(candidate.leftIndex) || usedRight.has(candidate.rightIndex)) continue;
+    usedLeft.add(candidate.leftIndex);
+    usedRight.add(candidate.rightIndex);
+    const leftClause = left[candidate.leftIndex];
+    const rightClause = right[candidate.rightIndex];
+    if (!leftClause || !rightClause) continue;
+    if (canonicalCompareText(leftClause.text) === canonicalCompareText(rightClause.text)) {
+      plans.push({ type: "insert", clause: leftClause, author: "left" });
+      continue;
+    }
+    plans.push({ type: "conflict", left: leftClause, right: rightClause, conflictId: "", paraId: "" });
+  }
+  left.forEach((clause, index) => {
+    if (!usedLeft.has(index)) plans.push({ type: "insert", clause, author: "left" });
   });
+  right.forEach((clause, index) => {
+    if (!usedRight.has(index)) plans.push({ type: "insert", clause, author: "right" });
+  });
+  return plans;
+}
+
+function insertSortKey(plan: InsertPlan): string {
+  if (plan.type === "insert") return canonicalCompareText(plan.clause.text);
+  const texts = [canonicalCompareText(plan.left.text), canonicalCompareText(plan.right.text)].sort((a, b) => compareText(a, b));
+  return `conflict\n${texts[0] ?? ""}\n${texts[1] ?? ""}`;
+}
+
+function compareText(left: string, right: string): number {
+  if (left < right) return -1;
+  if (left > right) return 1;
+  return 0;
 }
 
 function applyResolutions(
@@ -477,13 +551,15 @@ function renderInsert(
   date: string,
   usedParaIds: Set<string>,
   commentsByPara: Map<string, string[]>,
-): ParagraphPiece {
-  const paraId = allocateParaId(usedParaIds);
+): ParagraphPiece | undefined {
   if (plan.type === "conflict") {
+    // The comment hangs on the neighboring base paragraph. A placeholder run
+    // would be accepted text that is in neither draft, which trace rejects.
     const ids = commentsByPara.get(plan.paraId) ?? [];
-    const inner = wrapAnchors(revisionRuns([{ op: "equal", text: " " }], PRODUCT_TITLE, date), ids);
-    return { anchor: "lead", xml: insertedParagraph(plan.paraId, inner, { author: PRODUCT_TITLE, date }), frozen: false };
+    if (ids.length === 0) return undefined;
+    return { anchor: "lead", xml: insertedParagraph(plan.paraId, wrapAnchors("", ids), { author: PRODUCT_TITLE, date }), frozen: false };
   }
+  const paraId = allocateParaId(usedParaIds);
   const author = plan.author === "left" ? leftAuthor : rightAuthor;
   const anchorIds = plan.clause.paraId ? (commentsByPara.get(plan.clause.paraId) ?? []) : [];
   const inner = wrapAnchors(revisionRuns([{ op: "insert", text: plan.clause.text }], author, date), anchorIds);

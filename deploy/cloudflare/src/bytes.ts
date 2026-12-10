@@ -1,3 +1,8 @@
+import { PACKAGE_LIMITS } from "../../../packages/core/src/ooxml/limits.js";
+
+export { PACKAGE_LIMITS };
+export const MAX_FILE_BYTES = PACKAGE_LIMITS.maxPackageBytes;
+
 export function bytesToBase64(bytes: Uint8Array): string {
   let binary = "";
   const chunk = 0x8000;
@@ -13,5 +18,3 @@ export function base64ToBytes(value: string): Uint8Array {
   for (let index = 0; index < binary.length; index += 1) bytes[index] = binary.charCodeAt(index);
   return bytes;
 }
-
-export const MAX_FILE_BYTES = 25 * 1024 * 1024;

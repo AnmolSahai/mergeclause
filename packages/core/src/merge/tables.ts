@@ -147,8 +147,24 @@ function matchRows(base: readonly RowInfo[], side: readonly RowInfo[]): Map<numb
     used.add(sideIndex);
     matched.set(baseIndex, { sideIndex, row });
   };
+  const sideByPara = new Map<string, number[]>();
+  side.forEach((row, index) => {
+    for (const paraId of row.paraIds) {
+      const bucket = sideByPara.get(paraId);
+      if (bucket) bucket.push(index);
+      else sideByPara.set(paraId, [index]);
+    }
+  });
   base.forEach((row, index) => {
-    const found = side.findIndex((candidate, candidateIndex) => !used.has(candidateIndex) && shares(row.paraIds, candidate.paraIds));
+    let found = -1;
+    for (const paraId of row.paraIds) {
+      const bucket = sideByPara.get(paraId);
+      const match = bucket?.find((candidate) => !used.has(candidate));
+      if (match !== undefined) {
+        found = match;
+        break;
+      }
+    }
     if (found >= 0) claim(index, found);
   });
   base.forEach((row, index) => {
@@ -174,12 +190,6 @@ function prefixScore(left: string, right: string): number {
   const longer = shorter === left ? right : left;
   if (!longer.startsWith(shorter)) return 0;
   return shorter.length / longer.length;
-}
-
-function shares(left: readonly string[], right: readonly string[]): boolean {
-  if (left.length === 0 || right.length === 0) return false;
-  const rightIds = new Set(right);
-  return left.some((id) => rightIds.has(id));
 }
 
 function tablesOf(xml: string): TableInfo[] {

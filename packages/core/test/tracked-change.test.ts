@@ -35,4 +35,13 @@ describe("word-boundary tracked changes", () => {
       { op: "equal", text: " today" },
     ]);
   });
+
+  it("diffs Han text one character at a time", () => {
+    const hunks = diffText("供应商应当在三十日内交付完整的系统。", "供应商应当在十五日内交付完整的系统。");
+    const deleted = hunks.filter((hunk) => hunk.op === "delete").map((hunk) => hunk.text).join("");
+    expect(deleted.length).toBeLessThan(8);
+    expect(deleted).toContain("三");
+    expect(hunks.some((hunk) => hunk.op === "equal" && hunk.text.includes("供应商"))).toBe(true);
+    expect(hunks.some((hunk) => hunk.op === "equal" && hunk.text.includes("交付"))).toBe(true);
+  });
 });

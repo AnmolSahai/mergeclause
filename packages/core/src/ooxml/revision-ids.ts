@@ -1,3 +1,5 @@
+import { MergeclauseError } from "../errors.js";
+
 export interface RevisionSlot {
   kind: "frozen" | "new";
   id?: number;
@@ -15,8 +17,10 @@ export interface RevisionPlan {
  * sequence strictly increasing, and otherwise continue after the highest id.
  */
 export function planRevisionIds(slots: readonly RevisionSlot[]): RevisionPlan {
-  const frozenValues = slots.flatMap((slot) => (slot.kind === "frozen" && slot.id !== undefined ? [slot.id] : []));
-  const maxFrozen = frozenValues.length > 0 ? Math.max(...frozenValues) : 0;
+  let maxFrozen = 0;
+  for (const slot of slots) {
+    if (slot.kind === "frozen" && slot.id !== undefined && slot.id > maxFrozen) maxFrozen = slot.id;
+  }
   const ids: number[] = [];
   const used = new Set<number>();
   let prev = 0;
@@ -88,7 +92,7 @@ export function stampRevisionIds(paragraphs: readonly { xml: string; frozen: boo
       }
       const id = Number(raw);
       if (!Number.isInteger(id)) {
-        throw new Error(`non-numeric revision id "${raw}"`);
+        throw new MergeclauseError(`non-numeric revision id "${raw}"`, 3, "invalid");
       }
       slots.push({ kind: "frozen", id });
     }

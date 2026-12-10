@@ -32,16 +32,27 @@ export function decodeXml(input: string): string {
       case "&apos;":
         return "'";
       default: {
-        if (entity.startsWith("&#x") || entity.startsWith("&#X")) {
-          return String.fromCodePoint(Number.parseInt(entity.slice(3, -1), 16));
-        }
-        if (entity.startsWith("&#")) {
-          return String.fromCodePoint(Number.parseInt(entity.slice(2, -1), 10));
-        }
-        return entity;
+        const hex = entity.startsWith("&#x") || entity.startsWith("&#X");
+        const digits = hex ? entity.slice(3, -1) : entity.slice(2, -1);
+        return xmlCodePoint(Number.parseInt(digits, hex ? 16 : 10));
       }
     }
   });
+}
+
+/** XML 1.0 Char, excluding surrogates. Out-of-range references are invalid input, not a crash. */
+function xmlCodePoint(value: number): string {
+  const illegal =
+    !Number.isInteger(value) ||
+    value < 0 ||
+    value > 0x10ffff ||
+    (value >= 0xd800 && value <= 0xdfff) ||
+    value <= 0x8 ||
+    value === 0xb ||
+    value === 0xc ||
+    (value >= 0xe && value <= 0x1f);
+  if (illegal) throw new MergeclauseError("invalid XML character reference", 3, "invalid");
+  return String.fromCodePoint(value);
 }
 
 export function assertWellFormed(xml: string, label: string): void {

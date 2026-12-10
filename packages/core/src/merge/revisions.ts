@@ -110,9 +110,23 @@ export function traceClauses(
 ): TraceIssue[] {
   const leftOf = alignedSide(base, left);
   const rightOf = alignedSide(base, right);
+  const baseByPara = new Map<string, Clause[]>();
+  for (const clause of base) {
+    if (!clause.paraId) continue;
+    const list = baseByPara.get(clause.paraId) ?? [];
+    list.push(clause);
+    baseByPara.set(clause.paraId, list);
+  }
+  const paraCursor = new Map<string, number>();
   const issues: TraceIssue[] = [];
   for (const clause of merged) {
-    const anchor = clause.paraId ? base.find((item) => item.paraId === clause.paraId) : undefined;
+    let anchor: Clause | undefined;
+    if (clause.paraId) {
+      const matches = baseByPara.get(clause.paraId) ?? [];
+      const cursor = paraCursor.get(clause.paraId) ?? 0;
+      anchor = matches[cursor];
+      if (anchor) paraCursor.set(clause.paraId, cursor + 1);
+    }
     const text = clause.text;
     if (!anchor) {
       const known = left.some((item) => item.text === text) || right.some((item) => item.text === text);
