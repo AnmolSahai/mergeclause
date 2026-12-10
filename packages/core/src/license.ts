@@ -26,6 +26,12 @@ const ONLINE_TIMEOUT_MS = 10_000;
  */
 export const LICENSE_VERIFY_URL = "https://mergeclause.com/api/license/verify";
 
+/**
+ * Exact `plan` string on a Community license key.
+ * The landing worker must send this value. Other plan strings stay licensed and keep the paid-plan label.
+ */
+export const COMMUNITY_LICENSE_PLAN = "community";
+
 export interface LicensePayload {
   lid: string;
   email: string;
@@ -83,7 +89,7 @@ export interface LicenseStatusOptions {
 }
 
 /**
- * Offline commercial-license check for library users.
+ * Offline Community and commercial license check for library users.
  * A missing key and a valid key both return exitCode 0. Invalid and expired return 1.
  * The result never gates any other mergeclause feature. Network is used only when `online` is true.
  */
@@ -335,7 +341,12 @@ function messageFor(state: LicenseState, payload: LicensePayload | undefined): s
 }
 
 function formatLicensed(payload: LicensePayload): string {
-  return `Licensed to ${displayWho(payload)} · ${oneLine(payload.plan)} · valid until ${formatValidUntil(payload.expires)}`;
+  const who = displayWho(payload);
+  const until = formatValidUntil(payload.expires);
+  if (oneLine(payload.plan) === COMMUNITY_LICENSE_PLAN) {
+    return `Community license: ${who} · valid until ${until}`;
+  }
+  return `Licensed to ${who} · ${oneLine(payload.plan)} · valid until ${until}`;
 }
 
 function displayWho(payload: LicensePayload): string {

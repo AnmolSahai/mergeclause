@@ -16,7 +16,7 @@ The command is `npx mergeclause`, or `pnpm exec mergeclause` after `pnpm build` 
 - A conflict id from `conflicts.json`: MCP `doc_resolve_conflict` with `choice` of `left`, `right`, or `base`
 - Playbook lint: `mergeclause check --rules playbook.yaml <file>`
 - Clause history inside a repository: `mergeclause blame <file>`
-- Commercial license status, which does not block the other commands: `mergeclause license`
+- Community or commercial license status, which does not block the other commands: `mergeclause license`
 
 MCP tool names: `doc_semantic_diff`, `doc_three_way_merge`, `doc_resolve_conflict`, `doc_lint_playbook`, `doc_clause_blame`, `license_status`. The server name is `mergeclause`. `license_status` is offline and read-only.
 

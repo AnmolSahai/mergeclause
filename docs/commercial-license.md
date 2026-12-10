@@ -1,8 +1,12 @@
 # Commercial license
 
-Open-source use under AGPLv3 is free. A commercial license for proprietary products is $499/month or $4,990/year. There is no free trial.
+Three licenses. The check never blocks or changes a command. There is no nag banner. `diff`, `merge`, `check`, `init`, `commit`, `log`, `blame`, and `mcp` do not read the key and do not contact the network.
 
-The check never blocks or changes a command. There is no nag banner. `diff`, `merge`, `check`, `init`, `commit`, `log`, `blame`, and `mcp` do not read the key and do not contact the network.
+| License | Price | Who |
+| --- | --- | --- |
+| AGPL-3.0 (`LICENSE`) | Free | Open source. Comply with the AGPL. |
+| Community (`COMMUNITY_LICENSE.md`) | Free | Annual gross revenue under US$1M, 5 or fewer developers using mergeclause, not a government entity, and not more than US$3M in outside funding. The organization attests itself. Same use rights as the paid license. No support commitment. Draft, pending attorney review. |
+| Commercial (`COMMERCIAL_LICENSE.md`) | $499/month or $4,990/year | Everyone else who wants those commercial rights. No time-limited free trial. |
 
 ## Where the key lives
 
@@ -19,7 +23,8 @@ mergeclause license --online
 
 `mergeclause license` prints one of:
 
-- `Licensed to {company or email} · {plan} · valid until {date}`
+- `Community license: {company or email} · valid until {date}` when `plan` is `community`
+- `Licensed to {company or email} · {plan} · valid until {date}` for every other plan, including `commercial`, `monthly`, and `annual`
 - `No commercial license found (open-source AGPLv3 use is free)`
 - `Invalid or expired license key`
 - `license verification not configured`
@@ -36,7 +41,26 @@ The landing worker issues:
 base64url(UTF-8 JSON) + "." + base64url(Ed25519 signature)
 ```
 
-The signed bytes are the UTF-8 of the first segment, the text before the dot. JSON fields are `lid`, `email`, `company`, `plan`, `product`, `seats`, `issued`, `expires`, `sub`, and optionally `kid`. `product` and `seats` are `1`. New tokens put `kid` first. `kid` is the RFC 7638 thumbprint of the signing public key, `base64url(SHA-256)` of `{"crv":"Ed25519","kty":"OKP","x":"..."}`. The token is expired when `Date.parse(expires) <= Date.now()`. A missing `kid` selects the `default` public key. A thumbprint `kid` selects the pasted key with that `x`.
+The signed bytes are the UTF-8 of the first segment, the text before the dot, not the raw JSON. JSON fields are `lid`, `email`, `company`, `plan`, `product`, `seats`, `issued`, `expires`, `sub`, and optionally `kid`. `product` and `seats` are the number `1`, not the string `"1"`. New tokens put `kid` first. `kid` is the RFC 7638 thumbprint of the signing public key, `base64url(SHA-256)` of `{"crv":"Ed25519","kty":"OKP","x":"..."}`. The token is expired when `Date.parse(expires) <= Date.now()`. A missing `kid` selects the `default` public key. A thumbprint `kid` selects the pasted key with that `x`. Field order does not matter to the parser. The signature still has to match the bytes the landing worker signed.
+
+## Community key
+
+The landing worker issues a Community key by signing the same claims with `plan` set to the exact string `community` (`COMMUNITY_LICENSE_PLAN` in `packages/core/src/license.ts`). The string `Community` is a different plan and keeps the `Licensed to` line.
+
+| Field | JSON type | What the verifier requires |
+| --- | --- | --- |
+| `lid` | string | Present. |
+| `email` | string | Present. Printed when `company` is blank. |
+| `company` | string | Present. Organization name printed after `Community license:`. |
+| `plan` | string | Present. `community` for this tier. |
+| `product` | number | Exactly `1`. |
+| `seats` | number | Exactly `1`. |
+| `issued` | string | Present. |
+| `expires` | string | Present. Expired when `Date.parse(expires) <= Date.now()`. If `Date.parse` returns `NaN`, the token is invalid, not expired. |
+| `sub` | string | Present. The verifier does not interpret it. |
+| `kid` | string, optional | Omit it, or send a non-empty string. A new token puts `kid` first. It is the thumbprint above. |
+
+Every field except `kid` is required. An empty string is still a string. A missing field, a non-string, or `product` / `seats` other than the number `1` makes the token malformed. Extra JSON fields are allowed. The parser ignores them, and they remain inside the signed segment. The whole token, payload segment plus signature, must be at most 8192 characters.
 
 ## Library and MCP
 

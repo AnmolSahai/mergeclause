@@ -66,6 +66,70 @@ describe("commercial license", () => {
     expect(status.reason).toBeUndefined();
   });
 
+  it("accepts plan community and prints Community license: <org>", async () => {
+    const community = { ...payload, plan: "community", company: "Small Co" };
+    const token = await signLicense(defaultPrivate, community);
+    const status = await check({ key: token });
+    expect(status).toMatchObject({
+      state: "valid",
+      exitCode: 0,
+      message: "Community license: Small Co · valid until 2030-01-15",
+      licensedTo: "Small Co",
+      plan: "community",
+      expires: EXPIRES,
+    });
+    expect(status.payload).toEqual(community);
+    expect(status.reason).toBeUndefined();
+
+    const byEmail = await check({
+      key: await signLicense(defaultPrivate, { ...community, company: "  " }),
+    });
+    expect(byEmail.message).toBe("Community license: ada@example.com · valid until 2030-01-15");
+    expect(byEmail.plan).toBe("community");
+
+    const expired = await check({ key: token, now: Date.parse(EXPIRES) });
+    expect(expired).toMatchObject({
+      state: "expired",
+      reason: "expired",
+      exitCode: 1,
+      message: "Invalid or expired license key",
+    });
+
+    const active = await check({
+      key: token,
+      online: true,
+      fetchImpl: async () =>
+        new Response(
+          JSON.stringify({
+            valid: true,
+            status: "active",
+            plan: "community",
+            email: community.email,
+            company: community.company,
+            expires: EXPIRES,
+          }),
+          { status: 200 },
+        ),
+    });
+    expect(active.exitCode).toBe(0);
+    expect(active.message).toBe("Community license: Small Co · valid until 2030-01-15 · active");
+    expect(active.online).toMatchObject({ status: "active", plan: "community", valid: true });
+  });
+
+  it("keeps the existing label for paid plans", async () => {
+    for (const plan of ["commercial", "monthly", "annual"]) {
+      const status = await check({ key: await signLicense(defaultPrivate, { ...payload, plan }) });
+      expect(status.state).toBe("valid");
+      expect(status.exitCode).toBe(0);
+      expect(status.plan).toBe(plan);
+      expect(status.message).toBe(`Licensed to Example Legal AI · ${plan} · valid until 2030-01-15`);
+    }
+
+    const near = await check({ key: await signLicense(defaultPrivate, { ...payload, plan: "Community" }) });
+    expect(near.plan).toBe("Community");
+    expect(near.message).toBe("Licensed to Example Legal AI · Community · valid until 2030-01-15");
+  });
+
   it("uses email when company is blank", async () => {
     const token = await signLicense(defaultPrivate, { ...payload, company: "  " });
     const status = await check({ key: token });

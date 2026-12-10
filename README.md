@@ -232,7 +232,7 @@ The server name is `mergeclause`, version `0.1.0`. The stdio server exposes thes
 | `doc_resolve_conflict` | Re-run the merge with `left`, `right`, or `base` for conflict ids. |
 | `doc_lint_playbook` | Lint a contract against a YAML playbook. The JSON includes a status and an exit code. |
 | `doc_clause_blame` | Blame clauses in a `.mergeclause` repository. |
-| `license_status` | Read the local commercial license. Offline and read-only. It does not phone home. |
+| `license_status` | Read the local Community or commercial license. Offline and read-only. It does not phone home. |
 
 ### Hosted
 
@@ -279,11 +279,17 @@ mergeclause is the headless merge, diff, lint, and history step you call from CI
 | DOCX and PDF | Five legal tags. Formatting and renumbering are suppressed. | Editing and review of DOCX | Structural DOCX compare, HTML, and markdown with stable ids | Cross-format comparison, including Word and PDF | Text, tables, images, and comments. PDF is converted, or compared as PDF. |
 | From CI | `check` and `merge` exit codes. Runs in your process. | SDK and MCP you host yourself | Library, CLI, and MCP | Hosted comparison API, plus desktop apps | Desktop application |
 | History | `.mergeclause` commit, log, and blame | Document history in the editing session | Undo in the editing session | The comparison result | Change list for that comparison |
-| License | AGPL-3.0, plus a commercial license for proprietary products | AGPL-3.0, plus a commercial license for proprietary deployments | MIT | Commercial product | Commercial product |
+| License | AGPL-3.0, free Community license, or paid commercial license | AGPL-3.0, plus a commercial license for proprietary deployments | MIT | Commercial product | Commercial product |
 
-## Commercial license
+## Licenses
 
-Open-source use under AGPLv3 is free. A commercial license is $499/month or $4,990/year. There is no free trial. The check never blocks or changes a command.
+Three ways to use mergeclause. The check never blocks or changes a command.
+
+| License | Price | Who |
+| --- | --- | --- |
+| [AGPL-3.0](LICENSE) | Free | Open source. Comply with the AGPL. |
+| [Community](COMMUNITY_LICENSE.md) | Free | An organization under US$1M annual gross revenue, with 5 or fewer developers using mergeclause, that is not a government entity and has not raised more than US$3M in outside funding. Self-attested. Same use rights as the paid license. No support commitment. |
+| [Commercial](COMMERCIAL_LICENSE.md) | $499/month or $4,990/year | Everyone else who wants those commercial rights. No time-limited free trial. |
 
 The key is `MERGECLAUSE_LICENSE`, or `$XDG_CONFIG_HOME/mergeclause/license` (`~/.config/mergeclause/license` when `XDG_CONFIG_HOME` is unset).
 
@@ -293,7 +299,7 @@ mergeclause license verify --json
 mergeclause license --online
 ```
 
-`mergeclause license` prints `Licensed to {company or email} · {plan} · valid until {date}`, `No commercial license found (open-source AGPLv3 use is free)`, `Invalid or expired license key`, or `license verification not configured`. Exit status is 0 when there is no key or the key is valid. Exit status is 1 only when this command is run and the key is invalid or expired. No other command reads the network. `--online` POSTs `{ "key" }` to `https://mergeclause.com/api/license/verify` and prints `active`, `past_due`, `canceled`, or `unknown`. A canceled key is `valid: false`. If that request fails, the offline result still prints.
+`mergeclause license` prints `Community license: {company or email} · valid until {date}` for a key whose `plan` is `community`. Any other plan prints `Licensed to {company or email} · {plan} · valid until {date}`. It also prints `No commercial license found (open-source AGPLv3 use is free)`, `Invalid or expired license key`, or `license verification not configured`. Exit status is 0 when there is no key or the key is valid. Exit status is 1 only when this command is run and the key is invalid or expired. No other command reads the network. `--online` POSTs `{ "key" }` to `https://mergeclause.com/api/license/verify` and prints `active`, `past_due`, `canceled`, or `unknown`. A canceled key is `valid: false`. If that request fails, the offline result still prints.
 
 Library callers use `licenseStatus()` from `mergeclause-core`. The MCP tool `license_status` is the same check, offline and read-only.
 
@@ -301,7 +307,7 @@ Paste the public JWK from `npm run keypair` in the landing repo into `LICENSE_PU
 
 ## License
 
-AGPL-3.0 for open source and evaluation. Proprietary products need a commercial license at $499/month or $4,990/year. There is no free trial. See [Commercial license](#commercial-license) and [COMMERCIAL_LICENSE.md](COMMERCIAL_LICENSE.md).
+AGPL-3.0, plus the free [Community license](COMMUNITY_LICENSE.md) for a qualifying organization, plus a paid commercial license at $499/month or $4,990/year. See [Licenses](#licenses) and [COMMERCIAL_LICENSE.md](COMMERCIAL_LICENSE.md).
 
 ## Layout
 

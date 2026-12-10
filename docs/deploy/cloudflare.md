@@ -1,6 +1,6 @@
 # Cloudflare Workers
 
-Self-hosting is allowed under AGPLv3. If you modify mergeclause and let others use it over a network, you must offer them your source, or buy a commercial license.
+Self-hosting is allowed under AGPLv3. If you modify mergeclause and let others use it over a network, you must offer them your source, qualify for the Community license, or buy a commercial license.
 
 This page is the self-host Worker (`wrangler.jsonc`). It is stateless. It does not use D1, R2, Durable Objects, or `.mergeclause` history. Request bodies are parsed and discarded. Nothing is written back to Cloudflare storage.
 

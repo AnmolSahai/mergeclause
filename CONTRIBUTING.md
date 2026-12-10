@@ -1,6 +1,6 @@
 # Contributing to mergeclause
 
-Contributions require a Contributor License Agreement. Dual licensing (AGPL-3.0 for open source, plus a paid commercial license) is impossible to maintain if inbound patches stay solely under the AGPL.
+Contributions require a Contributor License Agreement. Dual licensing (AGPL-3.0 for open source, plus a commercial license that is either paid or the free Community license) is impossible to maintain if inbound patches stay solely under the AGPL.
 
 The agreement is `CLA.md`. Opening a pull request means you agree to it for every contribution in that request. Do not send patches you cannot license that way.
 
