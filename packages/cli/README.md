@@ -9,4 +9,4 @@ npx mergeclause check --rules playbook.yaml contract.docx
 npx mergeclause license
 ```
 
-The bin is `mergeclause`. `mergeclause mcp` starts the stdio server. `mergeclause license` reports a commercial key and does not change the other commands. `mergeclause license --online` is the only network call.
+The bin is `mergeclause`. `mergeclause mcp` starts the stdio server. `mergeclause license` reports a Community or commercial key and does not change the other commands. A Community key (`plan` `community`) prints `Community license:` and the organization. `mergeclause license --online` is the only network call.

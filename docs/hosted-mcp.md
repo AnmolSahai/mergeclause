@@ -171,7 +171,7 @@ In `worker/webhook.ts`, when the plan is `hosted`, do not sign a commercial lice
 4. If the response has `apiKey`, email it once with Resend, using the Stripe event id as the idempotency key. If `duplicate` is true, do not send again. If the account already existed, the response has no key; the email can say the hosted plan is now paid and the current key still works.
 5. A non-hosted plan must not call `/internal/billing`.
 
-Pricing page (`src/pages/pricing.astro` and `pricing.md`): add a Hosted card at $19/month for 1,000 tool calls, and a free card at 50 calls. The paid button is a Payment Link. The free button posts to a new landing route that calls `POST /internal/accounts` and emails the key. State that contracts are not stored and that blame and clause history are not on this plan. This card is not the $499 commercial license.
+Pricing page (`src/pages/pricing.astro` and `pricing.md`): add a Hosted card at $19/month for 1,000 tool calls, and a free card at 50 calls. The paid button is a Payment Link. The free button posts to a new landing route that calls `POST /internal/accounts` and emails the key. State that contracts are not stored and that blame and clause history are not on this plan. This card is not the $499 commercial license, and it is not the free Community license.
 
 Payment Link: Checkout Session metadata `plan` = `hosted`. Subscription metadata `plan` = `hosted`. Price is $19 USD per month.
 

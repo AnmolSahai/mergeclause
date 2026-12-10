@@ -167,7 +167,7 @@ export async function main(argv: string[], io: Io = defaultIo): Promise<number> 
   // Public JWKs live only in packages/core/src/license-keys.ts (LICENSE_PUBLIC_KEYS).
   program
     .command("license")
-    .description("Show commercial license status. Does not block or change any other command.")
+    .description("Show Community or commercial license status. Does not block or change any other command.")
     .argument("[verify]", "pass verify for the same check")
     .option("--online", "POST the key to https://mergeclause.com/api/license/verify and show active, past_due, canceled, or unknown")
     .option("--json", "print JSON")

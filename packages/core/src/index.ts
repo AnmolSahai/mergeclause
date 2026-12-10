@@ -55,6 +55,7 @@ export {
   type LicensePublicJwk,
 } from "./license-keys.js";
 export {
+  COMMUNITY_LICENSE_PLAN,
   LICENSE_VERIFY_URL,
   licenseFilePath,
   licenseStatus,

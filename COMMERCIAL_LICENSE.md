@@ -1,15 +1,19 @@
 # mergeclause commercial license
 
-Free for open-source projects and internal evaluation. Production use inside a proprietary or closed-source product requires a commercial license at $499/month or $4,990/year.
+mergeclause is offered three ways:
 
-There is no free trial.
+1. **AGPL.** Free, for open source. The grant is the GNU Affero General Public License v3.0 in `LICENSE`.
+2. **Community.** Free, for a small organization that qualifies under `COMMUNITY_LICENSE.md`. It is a commercial license, not the AGPL, and it has no support commitment. The organization attests to the limits itself.
+3. **Commercial.** Paid, at $499 per month or $4,990 per year, for everyone else who wants those same commercial rights. There is no time-limited free trial of this paid license.
+
+The Community license and this paid license give the same use rights: use, reproduction, and modification of mergeclause, and distribution of it as part of the licensee's own products and services, including proprietary, closed-source, and hosted products, without the AGPL's source-offer and copyleft conditions. The Community grant is written out in `COMMUNITY_LICENSE.md`. Price, payment, and any support sold with the paid license are not set out in this file. No payment processor is wired up in this repository.
 
 The check is local and optional. `mergeclause license` reads `MERGECLAUSE_LICENSE` or `$XDG_CONFIG_HOME/mergeclause/license` (`~/.config/mergeclause/license` when `XDG_CONFIG_HOME` is unset) and verifies an Ed25519 token offline. It never blocks a feature, prints a nag, or changes `diff`, `merge`, `check`, or any other command. Exit status is 1 only when you run `mergeclause license` and the key is invalid or expired. No key is a normal AGPL install and exits 0.
+
+A key with `plan` set to `community` prints `Community license: {company or email} · valid until {date}`. Any other plan string, including `commercial`, `monthly`, and `annual`, prints `Licensed to {company or email} · {plan} · valid until {date}`.
 
 `mergeclause license --online` is the only network call in this repository. It POSTs `{ "key" }` to `https://mergeclause.com/api/license/verify` and prints `active`, `past_due`, `canceled`, or `unknown`. A canceled key is `valid: false`. If that request fails, the offline result still prints.
 
 Paste the public JWK from `npm run keypair` in the landing repo into `LICENSE_PUBLIC_KEYS` in `packages/core/src/license-keys.ts`. Until that placeholder is replaced, a present key reports `license verification not configured`.
 
 TODO: checkout and contact link. The owner will supply the URL.
-
-The open-source grant is the GNU Affero General Public License v3.0 in `LICENSE`. The commercial license is a separate grant from the copyright holder. It is not negotiated in this file, and no payment processor is wired up in this repository.

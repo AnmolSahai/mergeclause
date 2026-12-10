@@ -6,4 +6,4 @@ Parser, semantic diff, playbook lint, three-way OOXML merge, and `.mergeclause` 
 npm install mergeclause-core
 ```
 
-`licenseStatus()` reports a commercial license offline. It does not gate parsing, diff, merge, or lint. `licenseStatus({ online: true })` is the opt-in status request.
+`licenseStatus()` reports a Community or commercial license offline. It does not gate parsing, diff, merge, or lint. `licenseStatus({ online: true })` is the opt-in status request. `plan` `community` is the Community license. Any other plan string stays licensed under the existing label.

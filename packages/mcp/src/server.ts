@@ -140,7 +140,7 @@ export function createServer(): McpServer {
     "license_status",
     {
       description:
-        "Read the local commercial license. Offline and read-only. Does not phone home, and does not change AGPL behavior.",
+        "Read the local Community or commercial license. Offline and read-only. Does not phone home, and does not change AGPL behavior.",
       inputSchema: {},
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
