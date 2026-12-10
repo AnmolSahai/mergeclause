@@ -1,6 +1,7 @@
 import { mkdtemp, readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { beforeAll, describe, expect, it } from "vitest";
 import { generateAll } from "../../../torture-tests/generate.ts";
 import { main, type Io } from "../src/index.js";
@@ -24,12 +25,12 @@ describe("cli", () => {
     expect(parsed.changes.some((change) => change.tags.includes("NEGATION_FLIP"))).toBe(true);
 
     const bad = capture();
-    const badCode = await main(["check", "--rules", join(new URL("../../../torture-tests/playbook.yaml", import.meta.url).pathname), join(root, "08-playbook/violations.docx")], bad.io);
+    const badCode = await main(["check", "--rules", fileURLToPath(new URL("../../../torture-tests/playbook.yaml", import.meta.url)), join(root, "08-playbook/violations.docx")], bad.io);
     expect(badCode).toBe(1);
     expect(bad.out).toContain("liability-months");
 
     const good = capture();
-    const goodCode = await main(["check", "--rules", join(new URL("../../../torture-tests/playbook.yaml", import.meta.url).pathname), join(root, "08-playbook/clean.docx")], good.io);
+    const goodCode = await main(["check", "--rules", fileURLToPath(new URL("../../../torture-tests/playbook.yaml", import.meta.url)), join(root, "08-playbook/clean.docx")], good.io);
     expect(goodCode).toBe(0);
 
     const outDir = await mkdtemp(join(tmpdir(), "mergeclause-cli-out-"));

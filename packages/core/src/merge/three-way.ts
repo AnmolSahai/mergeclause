@@ -1,6 +1,5 @@
-import { mkdir, writeFile } from "node:fs/promises";
-import { dirname } from "node:path";
 import { ALIGN_MATCH_THRESHOLD, alignClauses, jaccard, shingles } from "../diff/align.js";
+import { replaceFile } from "../fs/replace-file.js";
 import type { Clause, CommentModel, ResolutionChoice } from "../ast/schema.js";
 import { canonicalCompareText } from "../ast/text.js";
 import { MergeclauseError } from "../errors.js";
@@ -117,11 +116,9 @@ export async function mergeFiles(options: {
     ...(options.date ? { date: options.date } : {}),
     ...(options.resolutions ? { resolutions: options.resolutions } : {}),
   });
-  await mkdir(dirname(options.outPath), { recursive: true });
-  await writeFile(options.outPath, result.docx);
+  await replaceFile(options.outPath, result.docx);
   const conflictsPath = options.conflictsPath ?? "conflicts.json";
-  await mkdir(dirname(conflictsPath), { recursive: true });
-  await writeFile(
+  await replaceFile(
     conflictsPath,
     `${JSON.stringify({ conflicts: result.conflicts, warnings: result.warnings }, null, 2)}\n`,
   );

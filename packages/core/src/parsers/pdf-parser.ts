@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
-import { dirname } from "node:path";
+import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { getDocument, GlobalWorkerOptions } from "pdfjs-dist/legacy/build/pdf.mjs";
 import { assignNumbering } from "../ast/numbering.js";
@@ -12,8 +12,15 @@ import { cleanExtractedText } from "../ast/text.js";
 
 const require = createRequire(import.meta.url);
 const workerPath = require.resolve("pdfjs-dist/legacy/build/pdf.worker.mjs");
-const standardFonts = `${dirname(require.resolve("pdfjs-dist/package.json"))}/standard_fonts/`;
+const standardFonts = join(dirname(require.resolve("pdfjs-dist/package.json")), "standard_fonts");
 GlobalWorkerOptions.workerSrc = pathToFileURL(workerPath).href;
+
+/** pdf.js appends font file names to this URL, so it has to end in a slash on every platform. */
+function directoryUrl(path: string): string {
+  const url = pathToFileURL(path);
+  if (!url.pathname.endsWith("/")) url.pathname += "/";
+  return url.href;
+}
 
 interface PdfTextItem {
   str: string;
@@ -54,7 +61,7 @@ export async function parsePdfBytes(data: Uint8Array): Promise<DocumentAst> {
     data,
     isEvalSupported: false,
     useSystemFonts: false,
-    standardFontDataUrl: pathToFileURL(standardFonts).href,
+    standardFontDataUrl: directoryUrl(standardFonts),
     verbosity: 0,
   });
   const doc = (await task.promise) as PdfDocumentProxy;

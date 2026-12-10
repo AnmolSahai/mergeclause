@@ -1,6 +1,7 @@
 import { access, copyFile, mkdtemp, readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { beforeAll, describe, expect, it } from "vitest";
 import {
   auditCommentPackage,
@@ -243,7 +244,7 @@ describe("07 overlapping edits", () => {
 
 describe("playbook", () => {
   it("passes a clean contract and reports deterministic violations", async () => {
-    const rules = join(new URL(".", import.meta.url).pathname, "playbook.yaml");
+    const rules = fileURLToPath(new URL("./playbook.yaml", import.meta.url));
     const clean = await lintFile(join(caseDir("08-playbook"), "clean.docx"), rules);
     expect(clean).toEqual([]);
     const violations = await lintFile(join(caseDir("08-playbook"), "violations.docx"), rules);

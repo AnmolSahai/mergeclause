@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "description": "DOCX and PDF parsing, semantic diff, playbook lint, and three-way OOXML merge.",
   "license": "AGPL-3.0-only",
-  "files": ["dist", "README.md", "LICENSE"],
+  "files": ["dist", "!dist/**/*.map", "README.md", "LICENSE", "COMMERCIAL_LICENSE.md"],
   "type": "module",
   "engines": {
     "node": ">=22"
@@ -18,11 +18,13 @@
   },
   "scripts": {
     "build": "tsc -p tsconfig.json",
+    "prepack": "node ../../scripts/stage-commercial-license.mjs",
+    "postpack": "node ../../scripts/stage-commercial-license.mjs --clean",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
     "diff-match-patch": "1.0.5",
-    "fast-xml-parser": "^4.5.1",
+    "fast-xml-parser": "5.12.1",
     "jszip": "^3.10.1",
     "pdfjs-dist": "4.10.38",
     "yaml": "^2.8.0",

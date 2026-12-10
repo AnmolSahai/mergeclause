@@ -1,5 +1,6 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { buildDocx, numPr, type DocxBuildInput, type DocxParagraphInput } from "../packages/core/src/index.ts";
 import { buildPdf, type PdfTextLine } from "./pdf.ts";
 
@@ -299,7 +300,7 @@ function violationPlaybook(): Array<{ paraId: string; text: string }> {
 
 const invokedDirectly = process.argv[1]?.endsWith("generate.ts") || process.argv[1]?.endsWith("generate.js");
 if (invokedDirectly) {
-  const destination = process.argv[2] ?? new URL("./fixtures/", import.meta.url).pathname;
+  const destination = process.argv[2] ?? fileURLToPath(new URL("./fixtures/", import.meta.url));
   await generateAll(destination);
   console.log(`wrote fixtures to ${destination}`);
 }

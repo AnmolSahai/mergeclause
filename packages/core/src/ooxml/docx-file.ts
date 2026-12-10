@@ -1,5 +1,6 @@
-import { readFile, writeFile } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
 import JSZip from "jszip";
+import { replaceFile } from "../fs/replace-file.js";
 import { openOfficeZip } from "./safe-zip.js";
 import { assertWellFormed } from "./xml.js";
 
@@ -72,6 +73,6 @@ export class DocxFile {
   }
 
   async write(path: string): Promise<void> {
-    await writeFile(path, await this.toBuffer());
+    await replaceFile(path, await this.toBuffer());
   }
 }

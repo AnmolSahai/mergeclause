@@ -4,7 +4,7 @@
   "description": "MCP server for mergeclause semantic diff, three-way merge, and playbook lint.",
   "mcpName": "io.github.AnmolSahai/mergeclause",
   "license": "AGPL-3.0-only",
-  "files": ["dist", "README.md", "LICENSE"],
+  "files": ["dist", "!dist/**/*.map", "README.md", "LICENSE", "COMMERCIAL_LICENSE.md"],
   "type": "module",
   "engines": {
     "node": ">=22"
@@ -22,6 +22,8 @@
   },
   "scripts": {
     "build": "tsc -p tsconfig.json",
+    "prepack": "node ../../scripts/stage-commercial-license.mjs",
+    "postpack": "node ../../scripts/stage-commercial-license.mjs --clean",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {

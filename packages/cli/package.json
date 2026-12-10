@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "description": "CLI for headless three-way merge, semantic diff, and playbook checks on Word and PDF contracts.",
   "license": "AGPL-3.0-only",
-  "files": ["dist", "README.md", "LICENSE"],
+  "files": ["dist", "!dist/**/*.map", "README.md", "LICENSE", "COMMERCIAL_LICENSE.md"],
   "type": "module",
   "engines": {
     "node": ">=22"
@@ -21,6 +21,8 @@
   },
   "scripts": {
     "build": "tsc -p tsconfig.json",
+    "prepack": "node ../../scripts/stage-commercial-license.mjs",
+    "postpack": "node ../../scripts/stage-commercial-license.mjs --clean",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {

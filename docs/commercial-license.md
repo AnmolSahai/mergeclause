@@ -1,6 +1,6 @@
 # Commercial license
 
-Three licenses. The check never blocks or changes a command. There is no nag banner. `diff`, `merge`, `check`, `init`, `commit`, `log`, `blame`, and `mcp` do not read the key and do not contact the network.
+Three licenses. The check never blocks or changes a command. There is no nag banner. `init`, `commit`, `log`, `blame`, `diff`, `merge`, `text`, `revisions`, `accept`, `reject`, `trace`, `check`, and `mcp` do not read the key and do not contact the network.
 
 | License | Price | Who |
 | --- | --- | --- |
