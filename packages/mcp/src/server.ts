@@ -10,8 +10,12 @@ import {
   formatViolations,
   licenseStatus,
   lintFile,
+  listRevisionReport,
   mergeFiles,
+  plainDocumentText,
   semanticDiffFiles,
+  traceFiles,
+  writeRevisedCopy,
   type MergeResult,
   type ResolutionChoice,
 } from "mergeclause-core";
@@ -22,6 +26,11 @@ export const TOOL_NAMES = [
   "doc_resolve_conflict",
   "doc_lint_playbook",
   "doc_clause_blame",
+  "doc_read_text",
+  "doc_list_revisions",
+  "doc_accept_revisions",
+  "doc_reject_revisions",
+  "doc_trace_merge",
   "license_status",
 ] as const;
 
@@ -144,6 +153,85 @@ export function createServer(): McpServer {
   );
 
   server.registerTool(
+    "doc_read_text",
+    {
+      description: "Read the accepted or rejected plain text of a redlined .docx.",
+      annotations: { title: "Read redline text", readOnlyHint: true, destructiveHint: false },
+      inputSchema: {
+        docPath: z.string(),
+        view: z.enum(["accepted", "rejected"]),
+      },
+    },
+    async ({ docPath, view }) => textResult(await plainDocumentText(docPath, view)),
+  );
+
+  server.registerTool(
+    "doc_list_revisions",
+    {
+      description: "List tracked changes with author, date, type, location, and counts as JSON.",
+      annotations: { title: "List revisions", readOnlyHint: true, destructiveHint: false },
+      inputSchema: { docPath: z.string() },
+    },
+    async ({ docPath }) => {
+      const report = await listRevisionReport(docPath);
+      return textResult(JSON.stringify(report, null, 2));
+    },
+  );
+
+  server.registerTool(
+    "doc_accept_revisions",
+    {
+      description: "Accept every tracked change in a .docx, or only those by one author, and write a new file.",
+      annotations: { title: "Accept revisions", readOnlyHint: false, destructiveHint: false },
+      inputSchema: {
+        docPath: z.string(),
+        outPath: z.string(),
+        author: z.string().optional(),
+      },
+    },
+    async ({ docPath, outPath, author }) => {
+      await writeRevisedCopy(docPath, outPath, "accept", author);
+      return textResult(`accepted -> ${outPath}`);
+    },
+  );
+
+  server.registerTool(
+    "doc_reject_revisions",
+    {
+      description: "Reject every tracked change in a .docx, or only those by one author, and write a new file.",
+      annotations: { title: "Reject revisions", readOnlyHint: false, destructiveHint: false },
+      inputSchema: {
+        docPath: z.string(),
+        outPath: z.string(),
+        author: z.string().optional(),
+      },
+    },
+    async ({ docPath, outPath, author }) => {
+      await writeRevisedCopy(docPath, outPath, "reject", author);
+      return textResult(`rejected -> ${outPath}`);
+    },
+  );
+
+  server.registerTool(
+    "doc_trace_merge",
+    {
+      description:
+        "Report accepted text in a merged .docx that is not traceable to the base, left, or right documents. Same-sentence overlaps stay conflicts and are not spliced.",
+      annotations: { title: "Trace merge text", readOnlyHint: true, destructiveHint: false },
+      inputSchema: {
+        basePath: z.string(),
+        leftPath: z.string(),
+        rightPath: z.string(),
+        mergedPath: z.string(),
+      },
+    },
+    async ({ basePath, leftPath, rightPath, mergedPath }) => {
+      const issues = await traceFiles(basePath, leftPath, rightPath, mergedPath);
+      return textResult(JSON.stringify({ issues }, null, 2));
+    },
+  );
+
+  server.registerTool(
     "license_status",
     {
       description:
@@ -183,5 +271,6 @@ function publicMerge(result: { conflicts: unknown[]; untouchedParaIds: string[];
     revisionIds: result.revisionIds,
     revisionIdsMonotonic: result.revisionIdsMonotonic,
     commentIds: result.commentIds,
+    warnings: "warnings" in result ? result.warnings : [],
   };
 }

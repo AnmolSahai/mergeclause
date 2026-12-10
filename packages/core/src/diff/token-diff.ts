@@ -38,7 +38,9 @@ function diffTokens(before: string, after: string): TextHunk[] {
   const diffs = engine.diff_main(encode(left), encode(right), false);
   // Tokens are single code points, so semantic cleanup can replace a short
   // equality trapped between larger edits with one whole-phrase replacement.
-  engine.diff_cleanupSemantic(diffs);
+  // CJK and other scripts without spaces are already one character per token;
+  // cleanup would glue a one-character edit back into a whole-paragraph replacement.
+  if (!IDEOGRAPH.test(before) && !IDEOGRAPH.test(after)) engine.diff_cleanupSemantic(diffs);
   const hunks: TextHunk[] = [];
   for (const [op, chunk] of diffs) {
     let text = "";
@@ -119,8 +121,15 @@ function opToKind(op: number): TextHunk["op"] {
   }
 }
 
+const IDEOGRAPH =
+  /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}\p{Script=Thai}\p{Script=Lao}\p{Script=Khmer}\p{Script=Myanmar}]/u;
+
 function tokenize(value: string): string[] {
-  return value.match(/[\p{L}\p{N}]+|\s+|[^\s\p{L}\p{N}]/gu) ?? [];
+  return (
+    value.match(
+      /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}\p{Script=Thai}\p{Script=Lao}\p{Script=Khmer}\p{Script=Myanmar}]|[\p{L}\p{N}]+|\s+|[^\s\p{L}\p{N}]/gu,
+    ) ?? []
+  );
 }
 
 function isWordBoundary(text: string, index: number): boolean {

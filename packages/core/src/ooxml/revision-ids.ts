@@ -57,7 +57,19 @@ export function planRevisionIds(slots: readonly RevisionSlot[]): RevisionPlan {
   return { ids, monotonic: monotonic && new Set(ids).size === ids.length };
 }
 
-const REV_ID = /<w:(?:ins|del)\b[^>]*?\bw:id="([^"]+)"/g;
+const REV_ID = /<w:(?:ins|del|moveFrom|moveTo)\b[^>]*?\bw:id="([^"]+)"/g;
+
+export function stampPlaceholderIds(xml: string, reserved: Set<number>): string {
+  let next = 1;
+  for (const id of reserved) if (id >= next) next = id + 1;
+  return xml.replaceAll('w:id="__REV__"', () => {
+    while (reserved.has(next) || next <= 0) next += 1;
+    reserved.add(next);
+    const id = next;
+    next += 1;
+    return `w:id="${id}"`;
+  });
+}
 
 export function stampRevisionIds(paragraphs: readonly { xml: string; frozen: boolean }[]): {
   xmls: string[];
@@ -65,12 +77,12 @@ export function stampRevisionIds(paragraphs: readonly { xml: string; frozen: boo
   monotonic: boolean;
 } {
   const slots: RevisionSlot[] = [];
-  const localIndexes = paragraphs.map(() => [] as number[]);
+  const newSlotIndexes = paragraphs.map(() => [] as number[]);
   paragraphs.forEach((paragraph, paragraphIndex) => {
     for (const match of paragraph.xml.matchAll(REV_ID)) {
-      localIndexes[paragraphIndex]!.push(slots.length);
       const raw = match[1] ?? "";
       if (!paragraph.frozen && raw === "__REV__") {
+        newSlotIndexes[paragraphIndex]!.push(slots.length);
         slots.push({ kind: "new" });
         continue;
       }
@@ -86,7 +98,7 @@ export function stampRevisionIds(paragraphs: readonly { xml: string; frozen: boo
     if (paragraph.frozen) return paragraph.xml;
     let cursor = 0;
     return paragraph.xml.replaceAll('w:id="__REV__"', () => {
-      const slotIndex = localIndexes[paragraphIndex]![cursor]!;
+      const slotIndex = newSlotIndexes[paragraphIndex]![cursor]!;
       cursor += 1;
       return `w:id="${planned.ids[slotIndex]}"`;
     });

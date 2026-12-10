@@ -38,8 +38,11 @@ export function wrapAnchors(innerXml: string, commentIds: readonly string[]): st
   return `${commentStarts(commentIds)}${innerXml}${commentEnds(commentIds)}`;
 }
 
-export function insertedParagraph(paraId: string, innerXml: string): string {
-  return `<w:p w14:paraId="${escapeAttr(paraId)}" w14:textId="${escapeAttr(paraId)}"><w:pPr><w:pStyle w:val="Normal"/></w:pPr>${innerXml}</w:p>`;
+export function insertedParagraph(paraId: string, innerXml: string, mark?: { author: string; date: string }): string {
+  const revision = mark
+    ? `<w:rPr><w:ins w:id="__REV__" w:author="${escapeAttr(mark.author)}" w:date="${escapeAttr(mark.date)}"/></w:rPr>`
+    : "";
+  return `<w:p w14:paraId="${escapeAttr(paraId)}" w14:textId="${escapeAttr(paraId)}"><w:pPr><w:pStyle w:val="Normal"/>${revision}</w:pPr>${innerXml}</w:p>`;
 }
 
 export function rewriteDocument(documentXml: string, pieces: readonly ParagraphPiece[]): {

@@ -11,7 +11,7 @@ import {
 import { extractCrossRefs, extractDefinitions } from "../ast/terms.js";
 import { MergeclauseError } from "../errors.js";
 import { DocxFile } from "../ooxml/docx-file.js";
-import { commentAnchorIds, extractParagraphPlainText, sliceParagraphs } from "../ooxml/paragraphs.js";
+import { commentAnchorIds, extractParagraphPlainText, paragraphSlots, sliceParagraphs } from "../ooxml/paragraphs.js";
 
 const xmlParser = new XMLParser({
   ignoreAttributes: false,
@@ -44,6 +44,7 @@ async function parseDocxFile(file: DocxFile): Promise<DocumentAst> {
   const documentXml = await file.text("word/document.xml");
   if (!documentXml) throw new MergeclauseError("docx is missing word/document.xml", 3, "invalid");
   const slices = sliceParagraphs(documentXml);
+  const slots = paragraphSlots(documentXml);
   const accepted = slices.map((slice) => extractParagraphPlainText(slice.xml).accepted);
   const numbered = assignNumbering(accepted);
   const listed = listNumberingForParagraphs(
@@ -68,6 +69,7 @@ async function parseDocxFile(file: DocxFile): Promise<DocumentAst> {
       rawXml: slice.xml,
     };
     if (slice.paraId) clause.paraId = slice.paraId;
+    if (slots.length === slices.length) clause.slot = slots[index] ?? "body";
     if (numbering) clause.numbering = numbering;
     return ClauseSchema.parse(clause);
   });

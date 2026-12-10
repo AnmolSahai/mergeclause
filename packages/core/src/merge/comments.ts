@@ -73,8 +73,8 @@ export function mergeCommentModels(input: {
   };
 }
 
-function commentKey(comment: { author: string; text: string; anchorParaId?: string }): string {
-  return `${comment.author}\n${comment.text}\n${comment.anchorParaId ?? ""}`;
+function commentKey(comment: { author: string; text: string }): string {
+  return `${comment.author}\n${comment.text.replace(/\s+/g, " ").trim()}`;
 }
 
 /** Word's commentsExtended and commentsIds both name the comment's last paragraph. */
