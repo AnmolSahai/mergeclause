@@ -1,0 +1,208 @@
+# Hosted MCP
+
+The hosted server is `https://mcp.mergeclause.com/mcp`. It runs from this repository as the Worker `mergeclause-mcp` (`deploy/cloudflare/wrangler.hosted.jsonc`). Cursor, Claude, and ChatGPT add that URL. Nothing is installed.
+
+Self-hosting stays on `wrangler.jsonc`. That file has no D1 database and no OAuth. `HOSTED` is unset, so the Worker keeps the single `MERGECLAUSE_TOKEN` behavior.
+
+## Why this hostname
+
+`mergeclause.com/mcp` would put contract-sized request bodies and the OAuth discovery documents on the marketing Worker (`mergeclause-landing`). That Worker serves the site, verifies Stripe signatures, and issues commercial license tokens. The document engine, the stateless `/mcp` handler, and pdf.js already live here.
+
+OAuth for MCP is origin-scoped. The protected-resource document, the authorization server, dynamic client registration, and the MCP endpoint stay on one host: `mcp.mergeclause.com`. The landing Worker does not proxy document bytes. When a Stripe subscription changes, it sends one authenticated POST to this Worker.
+
+A self-host deploy is a different Wrangler config, so it does not create the D1 database or the KV namespace.
+
+## What is stored
+
+The hosted server does not store contracts. Document bytes are read to answer the request and then discarded. Clause history and blame are not offered, because they need a repository.
+
+The hosted database stores the account email, a SHA-256 hash of each API key (the key itself is returned once), the plan, Stripe customer and subscription ids, and the monthly tool-call count. OAuth grants and dynamic client registrations live in KV. Props on a grant are the account id. The API key is not written into the grant.
+
+## Plans
+
+| Plan | Price | Tool calls per UTC calendar month |
+| --- | --- | --- |
+| Free | $0 | 50 |
+| Hosted | $19/month | 1,000 |
+
+`tools/call` counts, including a call the tool then rejects. `initialize`, `tools/list`, and the `usage` tool do not count. A batch of JSON-RPC messages is rejected; send one message per request.
+
+At the cap the call is not run. The response is a tool result with `isError: true` and the text `Monthly tool-call limit reached (used/limit on the plan for YYYY-MM)`. `X-Mergeclause-Calls-Remaining` is `0`. Under the cap, that header is the number left after the call.
+
+`usage` returns the plan, the limit, the used count, the remaining count, the `YYYY-MM` month, and the UTC instant the count resets.
+
+`active`, `trialing`, and `past_due` use the paid cap. `canceled`, `unpaid`, `incomplete`, `incomplete_expired`, `paused`, and any other status use the free cap. A `customer.subscription.deleted` event is stored as `canceled`.
+
+## API keys
+
+`POST /internal/accounts` creates a free account. The response includes `apiKey` once, shaped `mc_live_` plus 43 base64url characters. Only the hash is stored.
+
+Cursor and any client that can send a header use:
+
+```text
+Authorization: Bearer mc_live_...
+```
+
+`POST /internal/api-keys` revokes the current keys and returns a new one. A 409 from `POST /internal/accounts` means the email already exists and does not include a key.
+
+## OAuth
+
+`@cloudflare/workers-oauth-provider` (1.4.2) is the authorization server and the resource server. It implements OAuth 2.1 with PKCE S256, RFC 7591 dynamic client registration, RFC 8414 metadata, and RFC 9728 protected-resource metadata. Client ID Metadata Documents are enabled for Claude and ChatGPT. Private-use redirect URIs are allowed so a native client can register one beside an https callback.
+
+| | |
+| --- | --- |
+| MCP endpoint | `https://mcp.mergeclause.com/mcp` |
+| Protected resource metadata | `https://mcp.mergeclause.com/.well-known/oauth-protected-resource/mcp` |
+| Authorization server metadata | `https://mcp.mergeclause.com/.well-known/oauth-authorization-server` |
+| Authorization | `https://mcp.mergeclause.com/authorize` |
+| Token | `https://mcp.mergeclause.com/oauth/token` |
+| Registration | `https://mcp.mergeclause.com/oauth/register` |
+| Scope | `mcp:tools` |
+
+An unauthenticated `POST /mcp` returns 401 with `WWW-Authenticate` pointing at the protected-resource metadata. The consent page asks for the account's API key, checks it, and stores only the account id on the grant. The key is not kept.
+
+## Connect
+
+The URL is exactly `https://mcp.mergeclause.com/mcp`. The protected-resource `resource` field is that URL.
+
+### Cursor
+
+In `.cursor/mcp.json` (or the project MCP settings), add a remote server and send the API key as a header:
+
+```json
+{
+  "mcpServers": {
+    "mergeclause": {
+      "url": "https://mcp.mergeclause.com/mcp",
+      "headers": {
+        "Authorization": "Bearer mc_live_..."
+      }
+    }
+  }
+}
+```
+
+### Claude
+
+Claude connects from Anthropic's network, on port 443.
+
+1. Open Customize → Connectors, or the Connectors directory.
+2. Add a custom connector.
+3. Enter `https://mcp.mergeclause.com/mcp`.
+4. Leave the sign-in method on OAuth. Claude's OAuth client (CIMD) or automatic registration (DCR) both work. Leave the client id and secret empty.
+5. Connect. On the mergeclause page, paste the API key and choose Allow.
+
+If the dialog offers an API key instead of OAuth, paste the same `mc_live_...` key. That is the same bearer token Cursor sends.
+
+### ChatGPT
+
+ChatGPT connects to a public HTTPS MCP server. Custom MCP servers are added from Plugins on the web (Business, Enterprise, and Edu workspaces follow their own admin rules).
+
+1. Open Plugins.
+2. Choose the plus button, then Add custom MCP server.
+3. Enter a name. Under Connection, enter `https://mcp.mergeclause.com/mcp`.
+4. Choose OAuth. CIMD or DCR both work. Do not set a static client secret.
+5. Accept the risk warning and create the plugin.
+6. When the browser opens the mergeclause page, paste the API key and choose Allow.
+
+Install the plugin, then invoke it with `@` in a new chat.
+
+## Billing contract
+
+The Stripe webhook stays in [mergeclause-landing](https://github.com/AnmolSahai/mergeclause-landing) at `https://mergeclause.com/api/stripe/webhook`. This Worker does not verify Stripe signatures. The landing Worker does, then calls:
+
+```http
+POST https://mcp.mergeclause.com/internal/billing
+Authorization: Bearer <HOSTED_BILLING_SECRET>
+Content-Type: application/json
+```
+
+```json
+{
+  "email": "person@example.com",
+  "stripeCustomerId": "cus_...",
+  "stripeSubscriptionId": "sub_...",
+  "stripeStatus": "active",
+  "stripeEventId": "evt_...",
+  "stripeEventType": "customer.subscription.updated"
+}
+```
+
+`stripeEventType` is one of `checkout.session.completed`, `customer.subscription.created`, `customer.subscription.updated`, or `customer.subscription.deleted`. `stripeStatus` is the subscription status (`active`, `trialing`, `past_due`, `canceled`, `unpaid`, `incomplete`, `incomplete_expired`, or `paused`). For `customer.subscription.deleted`, send `canceled`; this server stores `canceled` even if the body says otherwise.
+
+A 200 body:
+
+```json
+{
+  "accountId": "acct_...",
+  "email": "person@example.com",
+  "plan": "paid",
+  "limit": 1000,
+  "stripeStatus": "active",
+  "created": true,
+  "duplicate": false,
+  "apiKey": "mc_live_..."
+}
+```
+
+`apiKey` is present only when `created` is true. A repeated `stripeEventId` returns the current account with `duplicate: true` and no key. `409` and `{ "error": "email_in_use" }` means that email already belongs to a different account; do not retry that event. `500` and `{ "error": "request_failed" }` means retry.
+
+Free signup is not a Stripe event. The landing Worker calls:
+
+```http
+POST https://mcp.mergeclause.com/internal/accounts
+Authorization: Bearer <HOSTED_BILLING_SECRET>
+Content-Type: application/json
+
+{ "email": "person@example.com" }
+```
+
+`201` includes `apiKey`. `409` and `{ "error": "account_exists", "accountId", "plan", "limit" }` means the person already has an account. Lost keys use `POST /internal/api-keys` with the same body and the same bearer secret; the old keys stop working.
+
+These routes are not for the browser. The billing secret stays on the two Workers.
+
+### Landing follow-up
+
+In `worker/webhook.ts`, when the plan is `hosted`, do not sign a commercial license and do not email a license key.
+
+1. On `checkout.session.completed`, if metadata `plan` is `hosted` and `payment_status` is `paid`, POST `/internal/billing` with `stripeStatus: "active"` and the subscription id. Store `hosted` on that subscription the same way `monthly` and `annual` are stored today, so later subscription events still know the product. Skip storage only when you also set subscription metadata `plan=hosted` and read it on every event.
+2. On `customer.subscription.created` and `customer.subscription.updated`, if the stored plan or metadata `plan` is `hosted`, POST `/internal/billing` with the subscription's `status`.
+3. On `customer.subscription.deleted`, POST `/internal/billing` with `stripeStatus: "canceled"`.
+4. If the response has `apiKey`, email it once with Resend, using the Stripe event id as the idempotency key. If `duplicate` is true, do not send again. If the account already existed, the response has no key; the email can say the hosted plan is now paid and the current key still works.
+5. A non-hosted plan must not call `/internal/billing`.
+
+Pricing page (`src/pages/pricing.astro` and `pricing.md`): add a Hosted card at $19/month for 1,000 tool calls, and a free card at 50 calls. The paid button is a Payment Link. The free button posts to a new landing route that calls `POST /internal/accounts` and emails the key. State that contracts are not stored and that blame and clause history are not on this plan. This card is not the $499 commercial license.
+
+Payment Link: Checkout Session metadata `plan` = `hosted`. Subscription metadata `plan` = `hosted`. Price is $19 USD per month.
+
+New landing settings, same secret value on both Workers:
+
+| Name | Kind | Where |
+| --- | --- | --- |
+| `HOSTED_BILLING_SECRET` | Secret | `mergeclause-landing` and `mergeclause-mcp` |
+| `HOSTED_MCP_URL` | Plain text variable | `mergeclause-landing`, value `https://mcp.mergeclause.com` |
+
+## Deploy
+
+Do this on your machine. This repository does not deploy and does not create the resources.
+
+From `deploy/cloudflare`, after `pnpm install` at the repository root:
+
+```bash
+npx wrangler d1 create mergeclause-hosted --config wrangler.hosted.jsonc
+npx wrangler kv namespace create OAUTH_KV --config wrangler.hosted.jsonc
+```
+
+Put the printed D1 id in `d1_databases[0].database_id` and the KV id in `kv_namespaces[0].id`. The ids in git are placeholders.
+
+```bash
+npx wrangler d1 migrations apply mergeclause-hosted --config wrangler.hosted.jsonc --remote
+npx wrangler secret put HOSTED_BILLING_SECRET --config wrangler.hosted.jsonc
+npx wrangler deploy --config wrangler.hosted.jsonc
+```
+
+The route `mcp.mergeclause.com` is a custom domain on the zone that already serves `mergeclause.com`. The Worker name is `mergeclause-mcp`, so this deploy does not replace a self-host Worker named `mergeclause`.
+
+Use a paid Workers plan. A real merge is larger than the free 10 ms CPU budget.
+
+`HOSTED_RESOURCE` is the plain variable `https://mcp.mergeclause.com/mcp`. It is the OAuth resource identifier and must match the URL clients enter. Change it only if the hostname changes, and enter that same URL in the client.

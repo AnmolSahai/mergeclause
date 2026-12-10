@@ -2,7 +2,9 @@
 
 Self-hosting is allowed under AGPLv3. If you modify mergeclause and let others use it over a network, you must offer them your source, or buy a commercial license.
 
-This Worker is stateless. It does not use D1, R2, Durable Objects, or `.mergeclause` history. Request bodies are parsed and discarded. Nothing is written back to Cloudflare storage.
+This page is the self-host Worker (`wrangler.jsonc`). It is stateless. It does not use D1, R2, Durable Objects, or `.mergeclause` history. Request bodies are parsed and discarded. Nothing is written back to Cloudflare storage.
+
+The hosted MCP server is a second config, `wrangler.hosted.jsonc`, on `https://mcp.mergeclause.com/mcp`. That config stores accounts and monthly call counts. It still does not store contracts. See [hosted MCP](../hosted-mcp.md).
 
 `POST /diff`, `POST /merge`, and `POST /lint` take `multipart/form-data`. `/diff` accepts `.docx` and `.pdf`. `/merge` accepts three `.docx` files and returns JSON: `docxBase64` plus `conflicts`. `/lint` accepts a document and playbook YAML (`rules` as a file or a text field). `GET /health` returns `{ "ok": true }`.
 

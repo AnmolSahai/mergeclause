@@ -3,6 +3,7 @@ import { MergeclauseError, formatSemanticDiff, formatViolations } from "../../..
 import { bearerMatches, configuredToken } from "./auth.js";
 import { bytesToBase64 } from "./bytes.js";
 import { diffUploads, fileField, lintUpload, mergeUploads, textField } from "./documents.js";
+import { handleHosted, readHosted } from "./hosted/dispatch.js";
 import { handleMcp } from "./mcp.js";
 
 // pdf.js dynamic-imports workerSrc as a file URL. workerd cannot load that URL.
@@ -76,9 +77,11 @@ async function handleLint(request: Request): Promise<Response> {
 }
 
 export default {
-  async fetch(request: Request, env: Env, _ctx?: ExecutionContext): Promise<Response> {
+  async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     const url = new URL(request.url);
     console.log(JSON.stringify({ message: "request", method: request.method, path: url.pathname }));
+    const hosted = readHosted(env);
+    if (hosted) return handleHosted(request, hosted, ctx);
     try {
       if (request.method === "GET" && url.pathname === "/health") return json({ ok: true });
       const length = Number(request.headers.get("content-length") ?? "0");

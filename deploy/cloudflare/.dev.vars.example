@@ -3,3 +3,9 @@
 # Production: `wrangler secret put MERGECLAUSE_TOKEN` from this directory.
 # Do not commit a real token. `.dev.vars` is gitignored.
 MERGECLAUSE_TOKEN=
+
+# Hosted MCP (`wrangler.hosted.jsonc`) uses a different secret. Do not put a real value here.
+# `wrangler secret put HOSTED_BILLING_SECRET --config wrangler.hosted.jsonc`
+# The same value is set on the mergeclause-landing Worker. HOSTED and HOSTED_RESOURCE
+# are plain vars in wrangler.hosted.jsonc, not secrets.
+# HOSTED_BILLING_SECRET=

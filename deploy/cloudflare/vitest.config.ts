@@ -23,6 +23,7 @@ export default defineConfig({
   ],
   test: {
     include: ["test/**/*.test.ts"],
+    exclude: ["test/hosted.test.ts"],
     testTimeout: 120_000,
     hookTimeout: 120_000,
   },

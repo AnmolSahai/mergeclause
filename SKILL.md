@@ -5,7 +5,7 @@ description: Headless git-style diff, merge, lint, and blame for Word and PDF co
 
 # mergeclause
 
-mergeclause is a local TypeScript CLI and MCP server. It does not open a browser editor and it does not call a model. Contracts stay on disk.
+mergeclause is a local TypeScript CLI and MCP server. It does not open a browser editor and it does not call a model. Contracts stay on disk. The hosted MCP server at `https://mcp.mergeclause.com/mcp` also does not store contracts; document bytes are discarded after the request.
 
 The command is `npx mergeclause`, or `pnpm exec mergeclause` after `pnpm build` in this repository. Repositories use `.mergeclause`.
 

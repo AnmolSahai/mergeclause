@@ -6,11 +6,12 @@
   "type": "module",
   "scripts": {
     "oracle": "tsx test/write-oracle.ts",
-    "test": "tsx test/write-oracle.ts && MERGECLAUSE_TOKEN=test-token vitest run",
-    "typecheck": "wrangler types --config wrangler.jsonc && tsx test/write-oracle.ts && tsc -p tsconfig.json --noEmit && tsc -p test/tsconfig.json --noEmit",
+    "test": "tsx test/write-oracle.ts && MERGECLAUSE_TOKEN=test-token vitest run && HOSTED_BILLING_SECRET=test-billing-secret vitest run --config vitest.hosted.config.ts",
+    "typecheck": "wrangler types --config wrangler.jsonc && rm -f hosted-env.d.ts && wrangler types hosted-env.d.ts --config wrangler.hosted.jsonc --env-interface HostedEnv --include-runtime false && node scripts/trim-hosted-env.mjs && tsx test/write-oracle.ts && tsc -p tsconfig.json --noEmit && tsc -p test/tsconfig.json --noEmit",
     "dry-run": "wrangler deploy --dry-run"
   },
   "dependencies": {
+    "@cloudflare/workers-oauth-provider": "1.4.2",
     "@modelcontextprotocol/sdk": "1.32.2",
     "mergeclause-core": "workspace:*",
     "pdfjs-dist": "4.10.38",

@@ -20,6 +20,18 @@ export const BYTE_TOOL_NAMES = [
   "doc_lint_playbook",
 ] as const;
 
+/** Not counted against the hosted monthly cap. */
+export const HOSTED_USAGE_TOOL = "usage";
+
+export interface HostedUsageReport {
+  plan: "free" | "paid";
+  limit: number;
+  used: number;
+  remaining: number;
+  month: string;
+  resets: string;
+}
+
 function textResult(text: string): { content: Array<{ type: "text"; text: string }> } {
   return { content: [{ type: "text", text }] };
 }
@@ -35,8 +47,25 @@ function resolutionMap(resolutions: Array<{ id: string; choice: ResolutionChoice
   return map;
 }
 
-function createByteServer(): McpServer {
+function createByteServer(usage?: () => Promise<HostedUsageReport>): McpServer {
   const server = new McpServer({ name: PRODUCT_SLUG, version: PRODUCT_VERSION });
+  if (usage) {
+    server.registerTool(
+      HOSTED_USAGE_TOOL,
+      {
+        description:
+          "Show this hosted account's plan and how many tool calls remain in the current UTC month. This call is not counted. Contracts are not stored.",
+        inputSchema: {},
+        annotations: { readOnlyHint: true },
+      },
+      async () => {
+        const report = await usage();
+        return textResult(
+          `${report.remaining} tool calls remaining in ${report.month} (${report.plan}, ${report.used}/${report.limit}).\n\n${JSON.stringify(report, null, 2)}`,
+        );
+      },
+    );
+  }
 
   server.registerTool(
     "doc_semantic_diff",
@@ -167,8 +196,8 @@ function publicMerge(result: { conflicts: unknown[]; untouchedParaIds: string[];
  * stands alone, so no Durable Object is required. Blame is omitted: it needs
  * a repository this Worker does not store.
  */
-export async function handleMcp(request: Request): Promise<Response> {
-  const server = createByteServer();
+export async function handleMcp(request: Request, options?: { usage?: () => Promise<HostedUsageReport> }): Promise<Response> {
+  const server = createByteServer(options?.usage);
   const transport = new WebStandardStreamableHTTPServerTransport({
     sessionIdGenerator: undefined,
     enableJsonResponse: true,
