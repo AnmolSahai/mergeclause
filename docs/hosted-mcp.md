@@ -184,16 +184,47 @@ New landing settings, same secret value on both Workers:
 
 ## Deploy
 
-Do this on your machine. This repository does not deploy and does not create the resources.
+The official D1 database and KV namespace already exist. `migrations/0001_hosted.sql` is already applied and recorded in `d1_migrations`. Do not create them again.
 
-From `deploy/cloudflare`, after `pnpm install` at the repository root:
+| Resource | Name | Id |
+| --- | --- | --- |
+| D1 database | `mergeclause-hosted` | `408ba74f-a1da-4c23-92d2-73d16c346fa5` |
+| KV namespace | `mergeclause-oauth` | `d7e30dc9b56f4902a91e17cd355f47bf` |
+
+Those ids are `d1_databases[0].database_id` and `kv_namespaces[0].id` in `wrangler.hosted.jsonc`. The Worker name is `mergeclause-mcp`. The route `mcp.mergeclause.com` is a custom domain on the zone that already serves `mergeclause.com`. This deploy does not replace a self-host Worker named `mergeclause`.
+
+`mergeclause-workers` depends on `mergeclause-core` with `workspace:*`. That protocol resolves only when `pnpm install` runs at the repository root, next to `pnpm-workspace.yaml` and `pnpm-lock.yaml`. The Worker imports `packages/core` source, and Wrangler bundles it. There is no separate package build. A Workers Builds root directory of `deploy/cloudflare` runs install in that folder, where `workspace:*` is not a workspace, and the install fails.
+
+Workers Builds for Worker `mergeclause-mcp`, Settings > Build. Root directory is the repository root, where `.nvmrc` (`22`) and `"packageManager": "pnpm@10.33.4"` are read. Leave preview builds off. This config binds the production D1 database and KV namespace. A preview command that uses `wrangler.hosted.jsonc` would use those same resources.
+
+| Setting | Value |
+| --- | --- |
+| Root directory | `/` |
+| Production branch | `main` |
+| Build command | `pnpm install --frozen-lockfile` |
+| Deploy command | `pnpm --dir deploy/cloudflare exec wrangler d1 migrations apply mergeclause-hosted --remote --config wrangler.hosted.jsonc && pnpm --dir deploy/cloudflare exec wrangler deploy --config wrangler.hosted.jsonc` |
+| Preview builds | Off |
+
+The default Workers Builds API token includes Workers Scripts and KV. It does not include D1. Add D1 Edit on that token so the migrations command can read `d1_migrations`. `0001_hosted.sql` is already applied; the command skips it and applies only migrations added later.
+
+`secrets.required` lists `HOSTED_BILLING_SECRET`. Wrangler refuses `wrangler deploy` while that secret is absent. If Worker `mergeclause-mcp` does not exist yet, the secret cannot be stored first: `wrangler secret put` needs the Worker. The first deploy fails unless that command also passes `--secrets-file` (a file of `NAME=value` lines that is not committed). After the Worker exists, a later deploy still fails until the secret is stored on it. Workers Builds does not prompt. Set the secret with a one-time `--secrets-file` deploy, or remove it from `secrets.required`, deploy, then add the secret in the dashboard (Settings > Variables and Secrets). This repository does not contain the value. Once the secret is on the Worker, later deploys inherit it.
+
+Use a paid Workers plan. A real merge is larger than the free 10 ms CPU budget.
+
+`HOSTED_RESOURCE` is the plain variable `https://mcp.mergeclause.com/mcp`. It is the OAuth resource identifier and must match the URL clients enter. Change it only if the hostname changes, and enter that same URL in the client.
+
+### Forks
+
+A fork creates its own database and namespace, then replaces the two ids above.
+
+From `deploy/cloudflare`, after `pnpm install --frozen-lockfile` at the repository root:
 
 ```bash
 npx wrangler d1 create mergeclause-hosted --config wrangler.hosted.jsonc
 npx wrangler kv namespace create OAUTH_KV --config wrangler.hosted.jsonc
 ```
 
-Put the printed D1 id in `d1_databases[0].database_id` and the KV id in `kv_namespaces[0].id`. The ids in git are placeholders.
+Put the printed D1 id in `d1_databases[0].database_id` and the KV id in `kv_namespaces[0].id`. Then:
 
 ```bash
 npx wrangler d1 migrations apply mergeclause-hosted --config wrangler.hosted.jsonc --remote
@@ -201,8 +232,4 @@ npx wrangler secret put HOSTED_BILLING_SECRET --config wrangler.hosted.jsonc
 npx wrangler deploy --config wrangler.hosted.jsonc
 ```
 
-The route `mcp.mergeclause.com` is a custom domain on the zone that already serves `mergeclause.com`. The Worker name is `mergeclause-mcp`, so this deploy does not replace a self-host Worker named `mergeclause`.
-
-Use a paid Workers plan. A real merge is larger than the free 10 ms CPU budget.
-
-`HOSTED_RESOURCE` is the plain variable `https://mcp.mergeclause.com/mcp`. It is the OAuth resource identifier and must match the URL clients enter. Change it only if the hostname changes, and enter that same URL in the client.
+`wrangler secret put` fails until the Worker exists. On that first deploy, pass `--secrets-file` instead of `secret put`.
