@@ -94,7 +94,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        os: [ubuntu-latest, windows-latest]
         node: [22, 24]
     steps:
       - uses: actions/checkout@v4
@@ -119,3 +119,41 @@ jobs:
 
       - name: Pack, install into an empty directory, and run the README quickstart
         run: node scripts/pack-install-smoke.mjs
+
+  # One macOS runner, both Node versions. Two macos-latest jobs request two
+  # arm64 runners at once, and GitHub cancels whichever is still queued at 15
+  # minutes ("not acquired by Runner").
+  pack-install-macos:
+    name: pack install (macos-latest, node 22 and 24)
+    runs-on: macos-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.33.4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Pack install on Node 22
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm build
+          pnpm generate-fixtures
+          node scripts/pack-install-smoke.mjs
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Pack install on Node 24
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm build
+          pnpm generate-fixtures
+          node scripts/pack-install-smoke.mjs
