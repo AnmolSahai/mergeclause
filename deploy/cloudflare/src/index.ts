@@ -1,7 +1,7 @@
 import * as pdfjsWorker from "pdfjs-dist/legacy/build/pdf.worker.mjs";
 import { MergeclauseError, formatSemanticDiff, formatViolations } from "../../../packages/core/src/index.js";
 import { bearerMatches, configuredToken } from "./auth.js";
-import { bytesToBase64 } from "./bytes.js";
+import { bytesToBase64, paidCpuEnabled } from "./bytes.js";
 import { diffUploads, fileField, lintUpload, mergeUploads, textField } from "./documents.js";
 import { handleHosted, readHosted } from "./hosted/dispatch.js";
 import { handleMcp } from "./mcp.js";
@@ -33,15 +33,15 @@ async function rulesText(form: FormData): Promise<string> {
   throw new MergeclauseError("expected rules yaml", 3, "usage");
 }
 
-async function handleDiff(request: Request): Promise<Response> {
+async function handleDiff(request: Request, paidCpu: boolean): Promise<Response> {
   const form = await request.formData();
   const left = await fileField(form, "left");
   const right = await fileField(form, "right");
-  const diff = await diffUploads(left, right, textField(form, "semantic") !== "false");
+  const diff = await diffUploads(left, right, textField(form, "semantic") !== "false", paidCpu);
   return json({ text: `${formatSemanticDiff(diff)}\n`, diff });
 }
 
-async function handleMerge(request: Request): Promise<Response> {
+async function handleMerge(request: Request, paidCpu: boolean): Promise<Response> {
   const form = await request.formData();
   const base = await fileField(form, "base");
   const left = await fileField(form, "left");
@@ -53,6 +53,7 @@ async function handleMerge(request: Request): Promise<Response> {
     ...(leftAuthor ? { leftAuthor } : {}),
     ...(rightAuthor ? { rightAuthor } : {}),
     ...(date ? { date } : {}),
+    paidCpu,
   });
   return json({
     docxBase64: bytesToBase64(result.docx),
@@ -64,10 +65,10 @@ async function handleMerge(request: Request): Promise<Response> {
   });
 }
 
-async function handleLint(request: Request): Promise<Response> {
+async function handleLint(request: Request, paidCpu: boolean): Promise<Response> {
   const form = await request.formData();
   const file = await fileField(form, "file");
-  const violations = await lintUpload(file, await rulesText(form));
+  const violations = await lintUpload(file, await rulesText(form), paidCpu);
   return json({
     status: violations.length === 0 ? "pass" : "violation",
     exitCode: violations.length === 0 ? 0 : 1,
@@ -89,10 +90,11 @@ export default {
       if (!bearerMatches(request.headers.get("authorization"), configuredToken(env.MERGECLAUSE_TOKEN))) {
         return json({ error: "unauthorized" }, 401, { "www-authenticate": "Bearer" });
       }
-      if (request.method === "POST" && url.pathname === "/diff") return await handleDiff(request);
-      if (request.method === "POST" && url.pathname === "/merge") return await handleMerge(request);
-      if (request.method === "POST" && url.pathname === "/lint") return await handleLint(request);
-      if (url.pathname === "/mcp") return await handleMcp(request);
+      const paidCpu = paidCpuEnabled(env);
+      if (request.method === "POST" && url.pathname === "/diff") return await handleDiff(request, paidCpu);
+      if (request.method === "POST" && url.pathname === "/merge") return await handleMerge(request, paidCpu);
+      if (request.method === "POST" && url.pathname === "/lint") return await handleLint(request, paidCpu);
+      if (url.pathname === "/mcp") return await handleMcp(request, { paidCpu });
       return json({ error: "not found" }, 404);
     } catch (error) {
       return routeError(error);

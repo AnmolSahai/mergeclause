@@ -168,7 +168,9 @@ export async function mergeDocuments(input: MergeInput): Promise<MergeResult> {
     }
     if (plans.length > 0) insertPlans.set(anchor, plans);
   }
-  applyResolutions(rows, insertPlans, input.resolutions ?? {});
+  const resolutions = input.resolutions ?? {};
+  assertKnownResolutions(rows, insertPlans, resolutions);
+  applyResolutions(rows, insertPlans, resolutions);
 
   const extras: CommentDraft[] = [];
   for (const row of rows) {
@@ -312,7 +314,7 @@ export async function mergeDocuments(input: MergeInput): Promise<MergeResult> {
   if (new Set(revisionIds).size !== revisionIds.length) {
     throw new MergeclauseError("merge produced duplicate w:ins/w:del ids", 3, "invalid");
   }
-  const file = await DocxFile.fromBuffer(await input.base.file.toBuffer());
+  const file = await input.base.file.clone();
   file.setText("word/document.xml", ensureDocumentNamespaces(documentXml));
   warnings.push(
     ...(await mergeStoryParts({
@@ -513,6 +515,30 @@ function compareText(left: string, right: string): number {
   if (left < right) return -1;
   if (left > right) return 1;
   return 0;
+}
+
+function assertKnownResolutions(
+  rows: readonly Row[],
+  insertPlans: Map<string | null, InsertPlan[]>,
+  resolutions: Record<string, ResolutionChoice>,
+): void {
+  const ids = Object.keys(resolutions);
+  if (ids.length === 0) return;
+  const valid = new Set<string>();
+  for (const row of rows) {
+    if (row.conflictId) valid.add(row.conflictId);
+  }
+  for (const plans of insertPlans.values()) {
+    for (const plan of plans) {
+      if (plan.type === "conflict") valid.add(plan.conflictId);
+    }
+  }
+  const unknown = ids.filter((id) => !valid.has(id));
+  if (unknown.length === 0) return;
+  const listed = [...valid].sort((left, right) => compareText(left.padStart(8, "0"), right.padStart(8, "0")));
+  const validText = listed.length > 0 ? listed.join(", ") : "(none)";
+  const label = unknown.length === 1 ? "unknown conflict id" : "unknown conflict ids";
+  throw new MergeclauseError(`${label} ${unknown.join(", ")}; valid ids: ${validText}`, 3, "usage");
 }
 
 function applyResolutions(

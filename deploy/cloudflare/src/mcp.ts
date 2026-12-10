@@ -2,16 +2,22 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import { z } from "zod";
 import {
+  MergeclauseError,
   PRODUCT_SLUG,
   PRODUCT_VERSION,
   formatMergeConflicts,
   formatSemanticDiff,
   formatViolations,
+  listRevisionReportFile,
+  plainTextFromXml,
+  reviseFile,
+  traceClauses,
   type MergeResult,
+  type ParsedDocx,
   type ResolutionChoice,
 } from "../../../packages/core/src/index.js";
 import { base64ToBytes, bytesToBase64 } from "./bytes.js";
-import { diffUploads, lintUpload, mergeUploads } from "./documents.js";
+import { diffUploads, lintUpload, mergeUploads, parseNamedBytes } from "./documents.js";
 
 const MAX_BODY = 20 * 1024 * 1024;
 
@@ -20,6 +26,11 @@ export const BYTE_TOOL_NAMES = [
   "doc_three_way_merge",
   "doc_resolve_conflict",
   "doc_lint_playbook",
+  "doc_read_text",
+  "doc_list_revisions",
+  "doc_accept_revisions",
+  "doc_reject_revisions",
+  "doc_trace_merge",
 ] as const;
 
 /** Not counted against the hosted monthly cap. */
@@ -38,6 +49,12 @@ function textResult(text: string): { content: Array<{ type: "text"; text: string
   return { content: [{ type: "text", text }] };
 }
 
+async function docxUpload(name: string, encoded: string, paidCpu: boolean): Promise<ParsedDocx> {
+  const parsed = await parseNamedBytes(name, base64ToBytes(encoded), paidCpu);
+  if (!parsed.docx) throw new MergeclauseError(`${name} is not a .docx`, 3, "usage");
+  return parsed.docx;
+}
+
 function fileFromBase64(name: string, encoded: string): File {
   const bytes = base64ToBytes(encoded);
   return new File([bytes], name);
@@ -49,7 +66,7 @@ function resolutionMap(resolutions: Array<{ id: string; choice: ResolutionChoice
   return map;
 }
 
-function createByteServer(usage?: () => Promise<HostedUsageReport>): McpServer {
+function createByteServer(usage?: () => Promise<HostedUsageReport>, paidCpu = false): McpServer {
   const server = new McpServer({ name: PRODUCT_SLUG, version: PRODUCT_VERSION });
   if (usage) {
     server.registerTool(
@@ -83,7 +100,7 @@ function createByteServer(usage?: () => Promise<HostedUsageReport>): McpServer {
       },
     },
     async ({ leftBase64, leftName, rightBase64, rightName, semantic }) => {
-      const diff = await diffUploads(fileFromBase64(leftName, leftBase64), fileFromBase64(rightName, rightBase64), semantic !== false);
+      const diff = await diffUploads(fileFromBase64(leftName, leftBase64), fileFromBase64(rightName, rightBase64), semantic !== false, paidCpu);
       return textResult(`${formatSemanticDiff(diff)}\n\n${JSON.stringify(diff, null, 2)}`);
     },
   );
@@ -114,6 +131,7 @@ function createByteServer(usage?: () => Promise<HostedUsageReport>): McpServer {
           ...(leftAuthor ? { leftAuthor } : {}),
           ...(rightAuthor ? { rightAuthor } : {}),
           ...(date ? { date } : {}),
+          paidCpu,
         },
       );
       return textResult(mergeToolText(result));
@@ -148,6 +166,7 @@ function createByteServer(usage?: () => Promise<HostedUsageReport>): McpServer {
           ...(leftAuthor ? { leftAuthor } : {}),
           ...(rightAuthor ? { rightAuthor } : {}),
           ...(date ? { date } : {}),
+          paidCpu,
         },
       );
       return textResult(mergeToolText(result));
@@ -166,13 +185,113 @@ function createByteServer(usage?: () => Promise<HostedUsageReport>): McpServer {
       },
     },
     async ({ docBase64, docName, rulesYaml }) => {
-      const violations = await lintUpload(fileFromBase64(docName, docBase64), rulesYaml);
+      const violations = await lintUpload(fileFromBase64(docName, docBase64), rulesYaml, paidCpu);
       const body = {
         status: violations.length === 0 ? "pass" : "violation",
         exitCode: violations.length === 0 ? 0 : 1,
         violations,
       };
       return textResult(`${formatViolations(violations)}\n\n${JSON.stringify(body, null, 2)}`);
+    },
+  );
+
+  server.registerTool(
+    "doc_read_text",
+    {
+      description: "Read the accepted or rejected plain text of a redlined .docx given as base64. There is no filesystem.",
+      annotations: { title: "Read redline text", readOnlyHint: true, destructiveHint: false },
+      inputSchema: {
+        docBase64: z.string(),
+        docName: z.string(),
+        view: z.enum(["accepted", "rejected"]),
+      },
+    },
+    async ({ docBase64, docName, view }) => {
+      const docx = await docxUpload(docName, docBase64, paidCpu);
+      const xml = (await docx.file.text("word/document.xml")) ?? "";
+      return textResult(plainTextFromXml(xml, view));
+    },
+  );
+
+  server.registerTool(
+    "doc_list_revisions",
+    {
+      description: "List tracked changes in a base64 .docx with author, date, type, location, and counts as JSON.",
+      annotations: { title: "List revisions", readOnlyHint: true, destructiveHint: false },
+      inputSchema: {
+        docBase64: z.string(),
+        docName: z.string(),
+      },
+    },
+    async ({ docBase64, docName }) => {
+      const docx = await docxUpload(docName, docBase64, paidCpu);
+      const report = await listRevisionReportFile(docx.file);
+      return textResult(JSON.stringify(report, null, 2));
+    },
+  );
+
+  server.registerTool(
+    "doc_accept_revisions",
+    {
+      description: "Accept every tracked change in a base64 .docx, or only those by one author, and return the new .docx as base64.",
+      annotations: { title: "Accept revisions", readOnlyHint: false, destructiveHint: false },
+      inputSchema: {
+        docBase64: z.string(),
+        docName: z.string(),
+        author: z.string().optional(),
+      },
+    },
+    async ({ docBase64, docName, author }) => {
+      const docx = await docxUpload(docName, docBase64, paidCpu);
+      await reviseFile(docx.file, "accept", author);
+      return textResult(JSON.stringify({ docxBase64: bytesToBase64(await docx.file.toBuffer()) }, null, 2));
+    },
+  );
+
+  server.registerTool(
+    "doc_reject_revisions",
+    {
+      description: "Reject every tracked change in a base64 .docx, or only those by one author, and return the new .docx as base64.",
+      annotations: { title: "Reject revisions", readOnlyHint: false, destructiveHint: false },
+      inputSchema: {
+        docBase64: z.string(),
+        docName: z.string(),
+        author: z.string().optional(),
+      },
+    },
+    async ({ docBase64, docName, author }) => {
+      const docx = await docxUpload(docName, docBase64, paidCpu);
+      await reviseFile(docx.file, "reject", author);
+      return textResult(JSON.stringify({ docxBase64: bytesToBase64(await docx.file.toBuffer()) }, null, 2));
+    },
+  );
+
+  server.registerTool(
+    "doc_trace_merge",
+    {
+      description:
+        "Report accepted text in a merged base64 .docx that is not traceable to the base, left, or right documents. Same-sentence overlaps stay conflicts and are not spliced.",
+      annotations: { title: "Trace merge text", readOnlyHint: true, destructiveHint: false },
+      inputSchema: {
+        baseBase64: z.string(),
+        baseName: z.string(),
+        leftBase64: z.string(),
+        leftName: z.string(),
+        rightBase64: z.string(),
+        rightName: z.string(),
+        mergedBase64: z.string(),
+        mergedName: z.string(),
+      },
+    },
+    async ({ baseBase64, baseName, leftBase64, leftName, rightBase64, rightName, mergedBase64, mergedName }) => {
+      const [base, left, right, merged] = await Promise.all([
+        docxUpload(baseName, baseBase64, paidCpu),
+        docxUpload(leftName, leftBase64, paidCpu),
+        docxUpload(rightName, rightBase64, paidCpu),
+        docxUpload(mergedName, mergedBase64, paidCpu),
+      ]);
+      const issues = traceClauses(base.ast.clauses, left.ast.clauses, right.ast.clauses, merged.ast.clauses);
+      return textResult(JSON.stringify({ issues }, null, 2));
     },
   );
 
@@ -208,8 +327,8 @@ function publicMerge(result: { conflicts: unknown[]; untouchedParaIds: string[];
  * stands alone, so no Durable Object is required. Blame is omitted: it needs
  * a repository this Worker does not store.
  */
-export async function handleMcp(request: Request, options?: { usage?: () => Promise<HostedUsageReport> }): Promise<Response> {
-  const server = createByteServer(options?.usage);
+export async function handleMcp(request: Request, options?: { usage?: () => Promise<HostedUsageReport>; paidCpu?: boolean }): Promise<Response> {
+  const server = createByteServer(options?.usage, options?.paidCpu === true);
   const transport = new WebStandardStreamableHTTPServerTransport({
     sessionIdGenerator: undefined,
     enableJsonResponse: true,

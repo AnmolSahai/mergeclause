@@ -62,6 +62,58 @@ describe("cli", () => {
       conflicts: Array<{ path: string; label: string }>;
     };
     expect(conflicts.conflicts[0]).toMatchObject({ path: "2", label: "2. Liability" });
+
+    const resolved = capture();
+    const resolvedCode = await main(
+      [
+        "merge",
+        "--base",
+        join(root, "07-overlap-conflict/base.docx"),
+        "--left",
+        join(root, "07-overlap-conflict/left.docx"),
+        "--right",
+        join(root, "07-overlap-conflict/right.docx"),
+        "--out",
+        join(outDir, "resolved.docx"),
+        "--conflicts",
+        join(outDir, "resolved-conflicts.json"),
+        "--resolution",
+        "1=left",
+        "--left-author",
+        "Left Counsel",
+        "--right-author",
+        "Right Counsel",
+      ],
+      resolved.io,
+    );
+    expect(resolvedCode).toBe(0);
+    expect(resolved.out).toContain("0 conflict");
+    const text = capture();
+    const textCode = await main(["text", "--accepted", join(outDir, "resolved.docx")], text.io);
+    expect(textCode).toBe(0);
+    expect(text.out).toContain("eighteen (18)");
+
+    const unknown = capture();
+    const unknownCode = await main(
+      [
+        "merge",
+        "--base",
+        join(root, "07-overlap-conflict/base.docx"),
+        "--left",
+        join(root, "07-overlap-conflict/left.docx"),
+        "--right",
+        join(root, "07-overlap-conflict/right.docx"),
+        "--out",
+        join(outDir, "unknown.docx"),
+        "--conflicts",
+        join(outDir, "unknown-conflicts.json"),
+        "--resolution",
+        "9=right",
+      ],
+      unknown.io,
+    );
+    expect(unknownCode).toBe(3);
+    expect(unknown.err).toContain("valid ids: 1");
   });
 });
 

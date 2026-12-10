@@ -67,6 +67,9 @@ export function semanticDiff(
       if (pair.change) changes.push(pair.change);
       return;
     }
+    if (canonicalCompareText(alignment.left?.text ?? alignment.right?.text ?? "").length === 0 && !(alignment.left && alignment.right)) {
+      return;
+    }
     if (alignment.right) {
       const tags: SemanticTag[] = [];
       if (!alignment.right.hasTrackedChanges) tags.push("SILENT_EDIT");

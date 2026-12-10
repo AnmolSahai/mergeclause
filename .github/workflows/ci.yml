@@ -1,7 +1,11 @@
 name: mergeclause
 
 on:
+  # Feature branches are covered by pull_request. Running this matrix on push
+  # as well queues a second pair of macOS jobs, and GitHub cancels the ones
+  # that never get a runner.
   push:
+    branches: [main]
   pull_request:
 
 jobs:
@@ -25,7 +29,19 @@ jobs:
           dotnet-version: "8.0.x"
 
       - name: Install LibreOffice
-        run: sudo apt-get update && sudo DEBIAN_FRONTEND=noninteractive apt-get install -y libreoffice-writer
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          if ! apt-cache show libreoffice-writer >/dev/null 2>&1; then
+            # A broken ubuntu-latest image can refresh only the Microsoft prod
+            # repo, so libreoffice-writer is "not found". Add the archive the
+            # healthy runners already use, then update again.
+            codename="$(. /etc/os-release && echo "${UBUNTU_CODENAME:-$VERSION_CODENAME}")"
+            printf 'deb http://azure.archive.ubuntu.com/ubuntu %s main universe\ndeb http://azure.archive.ubuntu.com/ubuntu %s-updates main universe\ndeb http://azure.archive.ubuntu.com/ubuntu %s-security main universe\n' \
+              "$codename" "$codename" "$codename" | sudo tee /etc/apt/sources.list.d/ubuntu-archive.list >/dev/null
+            sudo apt-get update
+          fi
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y libreoffice-writer
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
@@ -78,7 +94,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        os: [ubuntu-latest, windows-latest]
         node: [22, 24]
     steps:
       - uses: actions/checkout@v4
@@ -103,3 +119,41 @@ jobs:
 
       - name: Pack, install into an empty directory, and run the README quickstart
         run: node scripts/pack-install-smoke.mjs
+
+  # One macOS runner, both Node versions. Two macos-latest jobs request two
+  # arm64 runners at once, and GitHub cancels whichever is still queued at 15
+  # minutes ("not acquired by Runner").
+  pack-install-macos:
+    name: pack install (macos-latest, node 22 and 24)
+    runs-on: macos-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.33.4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Pack install on Node 22
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm build
+          pnpm generate-fixtures
+          node scripts/pack-install-smoke.mjs
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Pack install on Node 24
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm build
+          pnpm generate-fixtures
+          node scripts/pack-install-smoke.mjs

@@ -58,7 +58,10 @@ export function listRevisionsInXml(xml: string, part: string): RevisionRecord[] 
 }
 
 export async function listRevisionReport(path: string): Promise<RevisionReport> {
-  const file = await DocxFile.open(path);
+  return listRevisionReportFile(await DocxFile.open(path));
+}
+
+export async function listRevisionReportFile(file: DocxFile): Promise<RevisionReport> {
   const revisions: RevisionRecord[] = [];
   for (const part of await file.xmlParts()) {
     if (!/<w:(?:ins|del|moveFrom|moveTo)\b/.test(part.xml)) continue;
@@ -69,24 +72,32 @@ export async function listRevisionReport(path: string): Promise<RevisionReport> 
   return { counts, revisions };
 }
 
-export async function plainDocumentText(path: string, mode: "accepted" | "rejected"): Promise<string> {
-  const file = await DocxFile.open(path);
-  const xml = (await file.text("word/document.xml")) ?? "";
+export function plainTextFromXml(xml: string, mode: "accepted" | "rejected"): string {
   const view = mode === "accepted" ? transformXml(xml, "accept") : transformXml(xml, "reject");
   return sliceParagraphs(view)
     .map((paragraph) => extractParagraphPlainText(paragraph.xml).accepted)
     .join("\n");
 }
 
-export async function writeRevisedCopy(path: string, outPath: string, mode: ReviseMode, author?: string): Promise<void> {
+export async function plainDocumentText(path: string, mode: "accepted" | "rejected"): Promise<string> {
   const file = await DocxFile.open(path);
+  return plainTextFromXml((await file.text("word/document.xml")) ?? "", mode);
+}
+
+export async function reviseFile(file: DocxFile, mode: ReviseMode, author?: string): Promise<void> {
   for (const part of await file.xmlParts()) {
     if (!/<w:(?:ins|del|moveFrom|moveTo)\b/.test(part.xml)) continue;
     file.setText(part.path, transformXml(part.xml, mode, author));
   }
+}
+
+export async function writeRevisedCopy(path: string, outPath: string, mode: ReviseMode, author?: string): Promise<void> {
+  const file = await DocxFile.open(path);
+  await reviseFile(file, mode, author);
   await mkdir(dirname(outPath), { recursive: true });
   await file.write(outPath);
 }
+
 
 export function transformXml(xml: string, mode: ReviseMode, author?: string): string {
   return transformNodes(parseFragment(xml), { mode, restore: false, stack: [], ...(author ? { author } : {}) });

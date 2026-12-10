@@ -10,6 +10,13 @@
   "secrets": {
     "required": ["MERGECLAUSE_TOKEN"]
   },
+  "vars": {
+    "WORKERS_PAID_CPU": "true"
+  },
+  // Workers Paid. 60s covers a Common Paper merge. The free plan rejects this field.
+  "limits": {
+    "cpu_ms": 60000
+  },
   "observability": {
     "enabled": true,
     "logs": { "enabled": true, "head_sampling_rate": 1 },

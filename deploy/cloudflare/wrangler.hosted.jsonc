@@ -9,7 +9,8 @@
   },
   "vars": {
     "HOSTED": "true",
-    "HOSTED_RESOURCE": "https://mcp.mergeclause.com/mcp"
+    "HOSTED_RESOURCE": "https://mcp.mergeclause.com/mcp",
+    "WORKERS_PAID_CPU": "true"
   },
   // Official production resources. Forks replace both ids; see docs/hosted-mcp.md.
   "d1_databases": [
@@ -31,6 +32,10 @@
     "required": ["HOSTED_BILLING_SECRET"]
   },
   "routes": [{ "pattern": "mcp.mergeclause.com", "custom_domain": true }],
+  // Workers Paid. 60s covers a Common Paper merge. The free plan rejects this field.
+  "limits": {
+    "cpu_ms": 60000
+  },
   "observability": {
     "enabled": true,
     "logs": { "enabled": true, "head_sampling_rate": 1 },

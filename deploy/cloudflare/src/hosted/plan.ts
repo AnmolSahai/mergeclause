@@ -1,6 +1,7 @@
 export const FREE_CALLS = 50;
 export const PAID_CALLS = 1000;
 export const PAID_PRICE_USD = 19;
+export const PRICING_URL = "https://mergeclause.com/pricing/";
 
 const STRIPE_STATUSES = [
   "active",

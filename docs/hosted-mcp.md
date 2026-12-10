@@ -25,9 +25,9 @@ The hosted database stores the account email, a SHA-256 hash of each API key (th
 | Free | $0 | 50 |
 | Hosted | $19/month | 1,000 |
 
-`tools/call` counts, including a call the tool then rejects. `initialize`, `tools/list`, and the `usage` tool do not count. A batch of JSON-RPC messages is rejected; send one message per request.
+`tools/call` counts only after the tool succeeds. A call the tool rejects is not counted, and a platform failure that kills the isolate is not counted because the counter runs after the result is produced. `initialize`, `tools/list`, and the `usage` tool do not count. A batch of JSON-RPC messages is rejected; send one message per request.
 
-At the cap the call is not run. The response is a tool result with `isError: true` and the text `Monthly tool-call limit reached (used/limit on the plan for YYYY-MM)`. `X-Mergeclause-Calls-Remaining` is `0`. Under the cap, that header is the number left after the call.
+At the cap the call is not run. The response is a tool result with `isError: true` and the text `Monthly tool-call limit reached (used/limit on the plan for YYYY-MM)`, including `https://mergeclause.com/pricing/`. `X-Mergeclause-Calls-Remaining` is `0`. Under the cap, that header is the number left after a successful call. A rejected call leaves the count unchanged.
 
 `usage` returns the plan, the limit, the used count, the remaining count, the `YYYY-MM` month, and the UTC instant the count resets. `POST /internal/usage` returns that same snapshot for an email. It does not increment the count. The request is in the billing contract below.
 
@@ -241,7 +241,7 @@ The default Workers Builds API token includes Workers Scripts and KV. It does no
 
 `secrets.required` lists `HOSTED_BILLING_SECRET`. Wrangler refuses `wrangler deploy` while that secret is absent. If Worker `mergeclause-mcp` does not exist yet, the secret cannot be stored first: `wrangler secret put` needs the Worker. The first deploy fails unless that command also passes `--secrets-file` (a file of `NAME=value` lines that is not committed). After the Worker exists, a later deploy still fails until the secret is stored on it. Workers Builds does not prompt. Set the secret with a one-time `--secrets-file` deploy, or remove it from `secrets.required`, deploy, then add the secret in the dashboard (Settings > Variables and Secrets). This repository does not contain the value. Once the secret is on the Worker, later deploys inherit it.
 
-Use a paid Workers plan. A real merge is larger than the free 10 ms CPU budget.
+The Cloudflare account is on Workers Paid. `wrangler.hosted.jsonc` sets `limits.cpu_ms` to 60000 and `WORKERS_PAID_CPU` to `true`, so a Common Paper merge runs instead of stopping at the free-budget gate. Removing `WORKERS_PAID_CPU` turns that gate back on: merges are refused, and a file over 2,048 bytes is refused before it is parsed.
 
 `HOSTED_RESOURCE` is the plain variable `https://mcp.mergeclause.com/mcp`. It is the OAuth resource identifier and must match the URL clients enter. Change it only if the hostname changes, and enter that same URL in the client.
 

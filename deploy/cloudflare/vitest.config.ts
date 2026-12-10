@@ -17,6 +17,7 @@ export default defineConfig({
       miniflare: {
         bindings: {
           MERGECLAUSE_TOKEN: "test-token",
+          WORKERS_PAID_CPU: "true",
         },
       },
     }),

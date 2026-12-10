@@ -60,21 +60,6 @@ npx mergeclause check --rules playbook.yaml contract.docx
 
 `mergeclause`, `mergeclause-mcp`, and `mergeclause-core` publish to npm on launch day. Until that publish, the same CLI from this checkout is `pnpm exec mergeclause`.
 
-## Microsoft Word
-
-<!-- WORD-SCREENSHOT-PLACEHOLDER
-Replace this section with one real Microsoft Word screenshot of a merged .docx:
-tracked changes from both authors, and the margin comment on the overlapping clause.
-Do not commit a mock, a diagram, a LibreOffice crop, or any generated image in this slot.
-The screenshot is coming separately. Microsoft Word has not opened these files.
--->
-
-| | |
-| --- | --- |
-| **Placeholder** | A Microsoft Word screenshot. It is not in the repository yet. |
-| What it will show | A merged `.docx` opened in Microsoft Word: tracked changes from both authors, and the margin comment on the overlapping clause. |
-| What not to put here | A drawing, a LibreOffice export, or a crop of `assets/merged-tracked-changes.png`. That PNG is a LibreOffice crop. It is described in the [reference](docs/reference.md). |
-
 ## Hosted MCP
 
 Nothing to install. The endpoint is `https://mcp.mergeclause.com/mcp`.
@@ -84,7 +69,7 @@ Nothing to install. The endpoint is `https://mcp.mergeclause.com/mcp`.
 | Free | $0 | 50 |
 | Hosted | $19/month | 1,000 |
 
-Tools: `usage`, `doc_semantic_diff`, `doc_three_way_merge`, `doc_resolve_conflict`, `doc_lint_playbook`.
+Tools: `usage`, `doc_semantic_diff`, `doc_three_way_merge`, `doc_resolve_conflict`, `doc_lint_playbook`, `doc_read_text`, `doc_list_revisions`, `doc_accept_revisions`, `doc_reject_revisions`, `doc_trace_merge`.
 
 The local stdio server is `npx mergeclause mcp`. Its tools are `doc_semantic_diff`, `doc_three_way_merge`, `doc_resolve_conflict`, `doc_lint_playbook`, `doc_clause_blame`, `doc_read_text`, `doc_list_revisions`, `doc_accept_revisions`, `doc_reject_revisions`, `doc_trace_merge`, and `license_status`.
 

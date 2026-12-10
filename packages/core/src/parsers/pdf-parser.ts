@@ -131,17 +131,23 @@ function linesFromItems(items: unknown[], page: number, pageHeight: number): Pdf
     };
     for (const item of ordered) {
       const x = item.transform[4] ?? 0;
+      const width = item.width ?? item.str.length * 6;
       const gap = x - lastEnd;
-      // A gap this wide is another column, not a justified word space.
-      if (text && gap > 72) {
+      const wideSpace = item.str.trim() === "" && width > 18;
+      // A wide gap, or a space stretched across a table column, is the next cell.
+      if (text && (gap > 18 || wideSpace)) {
         flush();
-        startX = x;
+        startX = x + (wideSpace ? width : 0);
+        if (wideSpace) {
+          lastEnd = startX;
+          continue;
+        }
       } else if (text && !text.endsWith(" ") && !item.str.startsWith(" ") && gap > 1.5) {
         text += " ";
       }
       if (!text) startX = x;
       text += item.str;
-      lastEnd = x + (item.width ?? item.str.length * 6);
+      lastEnd = x + width;
     }
     flush();
     return segments;
@@ -211,18 +217,89 @@ function columnX(lines: readonly PdfLine[]): number {
   return values[Math.floor(values.length / 2)] ?? 0;
 }
 
+const CLAUSE_START = /^(?:article|section|clause)\s+\d+\b/iu;
+
 function joinColumn(lines: readonly PdfLine[]): string[] {
-  const sorted = [...lines].sort((a, b) => b.y - a.y);
-  const paragraphs: string[][] = [];
-  let current: PdfLine[] = [];
-  for (const line of sorted) {
-    const prev = current[current.length - 1];
-    const gap = prev ? prev.y - line.y : 0;
-    if (!prev || gap > 18) {
-      if (current.length > 0) paragraphs.push(current.map((item) => item.text));
-      current = [line];
-    } else current.push(line);
+  const sorted = [...lines].sort((a, b) => b.y - a.y || a.x - b.x);
+  const gaps: number[] = [];
+  for (let index = 1; index < sorted.length; index += 1) {
+    const gap = (sorted[index - 1]?.y ?? 0) - (sorted[index]?.y ?? 0);
+    if (gap > 1 && gap < 80) gaps.push(gap);
   }
-  if (current.length > 0) paragraphs.push(current.map((item) => item.text));
-  return paragraphs.map((parts) => parts.join(" "));
+  gaps.sort((left, right) => left - right);
+  const median = gaps[Math.floor(gaps.length / 2)] ?? 12;
+  // Wrapped lines sit near the median leading. A real paragraph break is larger.
+  // Equal leading (a LibreOffice export of single-spaced clauses) does not break,
+  // so clause numbers split those lines instead.
+  const paragraphGap = Math.max(median * 1.55, median + 5);
+  const paragraphs: string[] = [];
+  let parts: string[] = [];
+  let previous: PdfLine | undefined;
+  let anchorX = 0;
+  const flush = (): void => {
+    const text = joinWrapped(parts);
+    if (text) paragraphs.push(text);
+    parts = [];
+  };
+  for (const line of sorted) {
+    if (previous && parts.length > 0 && startsParagraph(previous, line, anchorX, paragraphGap)) {
+      flush();
+      anchorX = line.x;
+    }
+    if (parts.length === 0) anchorX = line.x;
+    parts.push(line.text);
+    previous = line;
+  }
+  flush();
+  return paragraphs;
+}
+
+function startsParagraph(previous: PdfLine, line: PdfLine, anchorX: number, paragraphGap: number): boolean {
+  const gap = previous.y - line.y;
+  if (gap > paragraphGap) return true;
+  if (isClauseStart(line.text) || isBullet(line.text)) return true;
+  // A wrapped line is indented. Returning to the paragraph margin, or stepping
+  // back from an indented continuation, starts the next paragraph.
+  const next = line.text.trim();
+  if ((line.x + 20 < previous.x || line.x + 20 < anchorX) && /^[\p{Lu}\d([]/u.test(next)) return true;
+  // A short line followed by a new capital is a heading or the end of a
+  // paragraph, not a wrap. Wraps continue in lowercase or after a hyphen.
+  const prior = previous.text.trim();
+  if (prior.length > 0 && prior.length <= 48 && !/[\p{L}\p{N}]-$/u.test(prior) && /^[\p{Lu}\d([]/u.test(next)) return true;
+  return false;
+}
+
+function isBullet(text: string): boolean {
+  return /^(?:\(\s*[xX]?\s*\)|\[\s*[xX]?\s*\]|[-•●])\s+\S/u.test(text.trim());
+}
+
+function isClauseStart(text: string): boolean {
+  const trimmed = text.trim();
+  if (CLAUSE_START.test(trimmed)) return true;
+  if (/^\d+(?:\.\d+)+(?:\(\w+\))?\.?\s+\S/u.test(trimmed)) return true;
+  const single = /^(\d+)\.\s+\S/u.exec(trimmed);
+  const value = single?.[1] ? Number(single[1]) : Number.NaN;
+  return value > 0 && value < 100;
+}
+
+function joinWrapped(parts: readonly string[]): string {
+  let text = "";
+  for (const part of parts) {
+    if (!text) {
+      text = part;
+      continue;
+    }
+    if (text.endsWith("\u00AD")) {
+      text = `${text.slice(0, -1)}${part}`;
+      continue;
+    }
+    // A hard hyphen at the end of a line is the compound's own hyphen
+    // ("non-" + "renewal"), not a space and not a letter to delete.
+    if (/[\p{L}\p{N}]-$/u.test(text) && /^[\p{L}\p{N}]/u.test(part)) {
+      text = `${text}${part}`;
+      continue;
+    }
+    text = `${text} ${part}`;
+  }
+  return text.replace(/[ \t]+/gu, " ").trim();
 }

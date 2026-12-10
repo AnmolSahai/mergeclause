@@ -32,7 +32,7 @@ mergeclause merges two edited Word contracts into native tracked changes, diffs 
 | Repository | https://github.com/AnmolSahai/mergeclause |
 | Remote | https://mcp.mergeclause.com/mcp |
 | npm | `mergeclause-mcp` (stdio). Also `mergeclause` and `mergeclause-core`. Not on npm until launch. |
-| Tools | `usage`, `doc_semantic_diff`, `doc_three_way_merge`, `doc_resolve_conflict`, `doc_lint_playbook` |
+| Tools | `usage`, `doc_semantic_diff`, `doc_three_way_merge`, `doc_resolve_conflict`, `doc_lint_playbook`, `doc_read_text`, `doc_list_revisions`, `doc_accept_revisions`, `doc_reject_revisions`, `doc_trace_merge` |
 | Auth | `Authorization: Bearer mc_live_...`, or OAuth |
 | Support | hello@mergeclause.com |
 
@@ -190,7 +190,7 @@ Paste-ready listing fields:
 
 Still to do before submitting:
 
-- Tool annotations are in the source. `usage`, `doc_semantic_diff`, `doc_three_way_merge`, `doc_resolve_conflict`, and `doc_lint_playbook` each have a `title`, `readOnlyHint`, and `destructiveHint` in `deploy/cloudflare/src/mcp.ts`. They are marked read-only because the Worker returns a result and does not store the contract. The local server marks `doc_three_way_merge` and `doc_resolve_conflict` `readOnlyHint: false` because they write an output file. Deploy that build, then re-list the tools from the live server before submitting.
+- Tool annotations are in the source. `usage`, `doc_semantic_diff`, `doc_three_way_merge`, `doc_resolve_conflict`, `doc_lint_playbook`, `doc_read_text`, `doc_list_revisions`, `doc_trace_merge`, `doc_accept_revisions`, and `doc_reject_revisions` each have a `title`, `readOnlyHint`, and `destructiveHint` in `deploy/cloudflare/src/mcp.ts`. The read tools are marked read-only because the Worker returns a result and does not store the contract. `doc_accept_revisions` and `doc_reject_revisions` use the same annotations as the local server (`readOnlyHint: false`). The local server also marks `doc_three_way_merge` and `doc_resolve_conflict` `readOnlyHint: false` because they write an output file. Deploy that build, then re-list the tools from the live server before submitting.
 - Privacy policy URL: TODO. `https://mergeclause.com/privacy` returned HTTP 404 on 2026-12-10 (with and without the trailing slash). Do not submit that URL until the page exists. What the server stores is written in `docs/hosted-mcp.md` under "What is stored".
 - Support contact: hello@mergeclause.com
 - An icon is required. Use the wordmark in `assets/`. Export a PNG. Do not submit an SVG unless the form accepts it.
