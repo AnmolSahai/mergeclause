@@ -1,0 +1,48 @@
+# CLA Assistant Lite.
+#
+# pull_request_target runs in the base repository so GITHUB_TOKEN can commit
+# signatures. This file is taken from the default branch, not from the pull
+# request. The job must never check out the pull request head and must never
+# run code, scripts, or composite actions from that head. The only step calls
+# the pinned upstream action, which uses the GitHub API.
+#
+# Signatures are written to the cla-signatures branch in this repository, so
+# GITHUB_TOKEN is enough. Do not add a personal access token.
+#
+# The issue_comment filter is an exact body match so a bot comment that merely
+# quotes the sentence does not retrigger the job. Keep it in sync with the
+# signature sentence documented in CONTRIBUTING.md.
+
+name: CLA
+
+on:
+  pull_request_target:
+    types: [opened, closed, synchronize]
+  issue_comment:
+    types: [created]
+
+permissions:
+  actions: write
+  contents: write
+  pull-requests: write
+  statuses: write
+
+jobs:
+  CLAAssistant:
+    name: CLA
+    runs-on: ubuntu-latest
+    steps:
+      - name: CLA Assistant
+        if: >-
+          github.event_name == 'pull_request_target' ||
+          (github.event.issue.pull_request && (github.event.comment.body == 'recheck' || github.event.comment.body == 'I have read the CLA Document and I hereby sign the CLA'))
+        uses: contributor-assistant/github-action@ca4a40a7d1004f18d9960b404b97e5f30a505a08 # v2.6.1
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          path-to-signatures: signatures/version1/cla.json
+          path-to-document: https://github.com/AnmolSahai/mergeclause/blob/main/CLA.md
+          # Unprotected. The action commits the signature file here.
+          branch: cla-signatures
+          allowlist: "AnmolSahai,dependabot[bot],cursor[bot],cursoragent"
+          lock-pullrequest-aftermerge: true
