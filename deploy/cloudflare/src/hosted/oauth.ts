@@ -12,6 +12,7 @@ import {
   withRemaining,
   type UsageSnapshot,
 } from "./meter.js";
+import { paidCpuEnabled } from "../bytes.js";
 import { handleMcp } from "../mcp.js";
 
 const HOSTED_SCOPE = "mcp:tools";
@@ -72,16 +73,17 @@ async function hostedToolCall(request: Request, env: OauthEnv, ctx: ExecutionCon
   if (body.byteLength > MAX_MCP_BODY) return json({ error: "body too large" }, 413);
   const view = inspectRpc(body);
   const usage = () => currentUsage(env.HOSTED_DB, account);
+  const paidCpu = paidCpuEnabled(env);
   if (view.kind === "batch") return batchRejectedResponse();
   if (view.kind === "bill") {
     const before = await readUsage(env.HOSTED_DB, account, new Date());
     if (before.remaining <= 0) return capReachedResponse(view.id, before);
-    const response = await handleMcp(replayRequest(request, body), { usage });
+    const response = await handleMcp(replayRequest(request, body), { usage, paidCpu });
     if (!(await toolCallSucceeded(response))) return withRemaining(response, before.remaining);
     const after = await recordSuccessfulCall(env.HOSTED_DB, account, new Date());
     return withRemaining(response, after.remaining);
   }
-  const response = await handleMcp(replayRequest(request, body), { usage });
+  const response = await handleMcp(replayRequest(request, body), { usage, paidCpu });
   const snapshot = await usage();
   return withRemaining(response, snapshot.remaining);
 }

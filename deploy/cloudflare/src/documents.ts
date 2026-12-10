@@ -12,7 +12,7 @@ import {
   type ParsedDocx,
   type SemanticDiff,
 } from "../../../packages/core/src/index.js";
-import { HOSTED_LIMITS } from "./bytes.js";
+import { PAID_CPU_MAX_DOCUMENT_XML_CHARS, PAID_CPU_MAX_PARAGRAPHS, assertFileCpuBudget, assertMergeCpuBudget } from "./bytes.js";
 
 type FileKind = "docx" | "pdf" | "other";
 
@@ -28,26 +28,20 @@ export function fileKind(name: string): FileKind {
   return "other";
 }
 
-export async function parseNamedBytes(name: string, bytes: Uint8Array): Promise<ParsedUpload> {
-  if (bytes.byteLength > HOSTED_LIMITS.maxFileBytes) {
-    throw new MergeclauseError(
-      `${name} is ${bytes.byteLength} bytes; the hosted server accepts up to ${HOSTED_LIMITS.maxFileBytes} bytes per file. Run mergeclause locally for a larger contract.`,
-      3,
-      "usage",
-    );
-  }
+export async function parseNamedBytes(name: string, bytes: Uint8Array, paidCpu = false): Promise<ParsedUpload> {
+  assertFileCpuBudget(name, bytes.byteLength, paidCpu);
   // pdf.js can detach the buffer it parses. Keep the caller's bytes intact.
   const owned = new Uint8Array(bytes);
   const kind = fileKind(name);
   switch (kind) {
     case "docx": {
       const docx = await parseDocxBuffer(owned);
-      assertHostedShape(name, docx.ast.clauses.length, await docx.file.text("word/document.xml"));
+      if (paidCpu) assertHostedShape(name, docx.ast.clauses.length, await docx.file.text("word/document.xml"));
       return { ast: docx.ast, docx };
     }
     case "pdf": {
       const ast = await parsePdfBytes(owned);
-      assertHostedShape(name, ast.clauses.length, undefined);
+      if (paidCpu) assertHostedShape(name, ast.clauses.length, undefined);
       return { ast };
     }
     case "other":
@@ -60,16 +54,16 @@ export async function parseNamedBytes(name: string, bytes: Uint8Array): Promise<
 }
 
 function assertHostedShape(name: string, paragraphs: number, documentXml: string | undefined): void {
-  if (paragraphs > HOSTED_LIMITS.maxParagraphs) {
+  if (paragraphs > PAID_CPU_MAX_PARAGRAPHS) {
     throw new MergeclauseError(
-      `${name} has ${paragraphs} paragraphs; the hosted server accepts up to ${HOSTED_LIMITS.maxParagraphs}. Run mergeclause locally for this contract.`,
+      `${name} has ${paragraphs} paragraphs; the hosted server accepts up to ${PAID_CPU_MAX_PARAGRAPHS}. Run mergeclause locally for this contract.`,
       3,
       "usage",
     );
   }
-  if (documentXml && documentXml.length > HOSTED_LIMITS.maxDocumentXmlChars) {
+  if (documentXml && documentXml.length > PAID_CPU_MAX_DOCUMENT_XML_CHARS) {
     throw new MergeclauseError(
-      `${name} is too large for the hosted server (${documentXml.length} characters of word/document.xml; limit ${HOSTED_LIMITS.maxDocumentXmlChars}). Run mergeclause locally for this contract.`,
+      `${name} is too large for the hosted server (${documentXml.length} characters of word/document.xml; limit ${PAID_CPU_MAX_DOCUMENT_XML_CHARS}). Run mergeclause locally for this contract.`,
       3,
       "usage",
     );
@@ -88,10 +82,10 @@ export async function fileField(form: FormData, name: string): Promise<File> {
   return value;
 }
 
-export async function diffUploads(left: File, right: File, semantic: boolean): Promise<SemanticDiff> {
+export async function diffUploads(left: File, right: File, semantic: boolean, paidCpu = false): Promise<SemanticDiff> {
   const [leftDoc, rightDoc] = await Promise.all([
-    parseNamedBytes(left.name, new Uint8Array(await left.arrayBuffer())),
-    parseNamedBytes(right.name, new Uint8Array(await right.arrayBuffer())),
+    parseNamedBytes(left.name, new Uint8Array(await left.arrayBuffer()), paidCpu),
+    parseNamedBytes(right.name, new Uint8Array(await right.arrayBuffer()), paidCpu),
   ]);
   return semanticDiff(leftDoc.ast, rightDoc.ast, {
     leftLabel: left.name,
@@ -104,12 +98,20 @@ export async function mergeUploads(
   base: File,
   left: File,
   right: File,
-  options: { leftAuthor?: string; rightAuthor?: string; date?: string; resolutions?: Record<string, "left" | "right" | "base"> },
+  options: {
+    leftAuthor?: string;
+    rightAuthor?: string;
+    date?: string;
+    resolutions?: Record<string, "left" | "right" | "base">;
+    paidCpu?: boolean;
+  },
 ): Promise<MergeResult> {
+  const paidCpu = options.paidCpu === true;
+  assertMergeCpuBudget(paidCpu);
   const [baseDoc, leftDoc, rightDoc] = await Promise.all([
-    parseNamedBytes(base.name, new Uint8Array(await base.arrayBuffer())),
-    parseNamedBytes(left.name, new Uint8Array(await left.arrayBuffer())),
-    parseNamedBytes(right.name, new Uint8Array(await right.arrayBuffer())),
+    parseNamedBytes(base.name, new Uint8Array(await base.arrayBuffer()), paidCpu),
+    parseNamedBytes(left.name, new Uint8Array(await left.arrayBuffer()), paidCpu),
+    parseNamedBytes(right.name, new Uint8Array(await right.arrayBuffer()), paidCpu),
   ]);
   if (!baseDoc.docx || !leftDoc.docx || !rightDoc.docx) throw new MergeclauseError("merge requires three .docx files", 3, "usage");
   return mergeDocuments({
@@ -123,8 +125,8 @@ export async function mergeUploads(
   });
 }
 
-export async function lintUpload(file: File, rules: string): Promise<LintViolation[]> {
-  const parsed = await parseNamedBytes(file.name, new Uint8Array(await file.arrayBuffer()));
+export async function lintUpload(file: File, rules: string, paidCpu = false): Promise<LintViolation[]> {
+  const parsed = await parseNamedBytes(file.name, new Uint8Array(await file.arrayBuffer()), paidCpu);
   const playbook = parsePlaybook(rules);
   return lintDocument(parsed.ast, playbook);
 }

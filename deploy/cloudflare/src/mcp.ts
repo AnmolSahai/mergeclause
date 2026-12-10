@@ -49,8 +49,8 @@ function textResult(text: string): { content: Array<{ type: "text"; text: string
   return { content: [{ type: "text", text }] };
 }
 
-async function docxUpload(name: string, encoded: string): Promise<ParsedDocx> {
-  const parsed = await parseNamedBytes(name, base64ToBytes(encoded));
+async function docxUpload(name: string, encoded: string, paidCpu: boolean): Promise<ParsedDocx> {
+  const parsed = await parseNamedBytes(name, base64ToBytes(encoded), paidCpu);
   if (!parsed.docx) throw new MergeclauseError(`${name} is not a .docx`, 3, "usage");
   return parsed.docx;
 }
@@ -66,7 +66,7 @@ function resolutionMap(resolutions: Array<{ id: string; choice: ResolutionChoice
   return map;
 }
 
-function createByteServer(usage?: () => Promise<HostedUsageReport>): McpServer {
+function createByteServer(usage?: () => Promise<HostedUsageReport>, paidCpu = false): McpServer {
   const server = new McpServer({ name: PRODUCT_SLUG, version: PRODUCT_VERSION });
   if (usage) {
     server.registerTool(
@@ -100,7 +100,7 @@ function createByteServer(usage?: () => Promise<HostedUsageReport>): McpServer {
       },
     },
     async ({ leftBase64, leftName, rightBase64, rightName, semantic }) => {
-      const diff = await diffUploads(fileFromBase64(leftName, leftBase64), fileFromBase64(rightName, rightBase64), semantic !== false);
+      const diff = await diffUploads(fileFromBase64(leftName, leftBase64), fileFromBase64(rightName, rightBase64), semantic !== false, paidCpu);
       return textResult(`${formatSemanticDiff(diff)}\n\n${JSON.stringify(diff, null, 2)}`);
     },
   );
@@ -131,6 +131,7 @@ function createByteServer(usage?: () => Promise<HostedUsageReport>): McpServer {
           ...(leftAuthor ? { leftAuthor } : {}),
           ...(rightAuthor ? { rightAuthor } : {}),
           ...(date ? { date } : {}),
+          paidCpu,
         },
       );
       return textResult(mergeToolText(result));
@@ -165,6 +166,7 @@ function createByteServer(usage?: () => Promise<HostedUsageReport>): McpServer {
           ...(leftAuthor ? { leftAuthor } : {}),
           ...(rightAuthor ? { rightAuthor } : {}),
           ...(date ? { date } : {}),
+          paidCpu,
         },
       );
       return textResult(mergeToolText(result));
@@ -183,7 +185,7 @@ function createByteServer(usage?: () => Promise<HostedUsageReport>): McpServer {
       },
     },
     async ({ docBase64, docName, rulesYaml }) => {
-      const violations = await lintUpload(fileFromBase64(docName, docBase64), rulesYaml);
+      const violations = await lintUpload(fileFromBase64(docName, docBase64), rulesYaml, paidCpu);
       const body = {
         status: violations.length === 0 ? "pass" : "violation",
         exitCode: violations.length === 0 ? 0 : 1,
@@ -205,7 +207,7 @@ function createByteServer(usage?: () => Promise<HostedUsageReport>): McpServer {
       },
     },
     async ({ docBase64, docName, view }) => {
-      const docx = await docxUpload(docName, docBase64);
+      const docx = await docxUpload(docName, docBase64, paidCpu);
       const xml = (await docx.file.text("word/document.xml")) ?? "";
       return textResult(plainTextFromXml(xml, view));
     },
@@ -222,7 +224,7 @@ function createByteServer(usage?: () => Promise<HostedUsageReport>): McpServer {
       },
     },
     async ({ docBase64, docName }) => {
-      const docx = await docxUpload(docName, docBase64);
+      const docx = await docxUpload(docName, docBase64, paidCpu);
       const report = await listRevisionReportFile(docx.file);
       return textResult(JSON.stringify(report, null, 2));
     },
@@ -240,7 +242,7 @@ function createByteServer(usage?: () => Promise<HostedUsageReport>): McpServer {
       },
     },
     async ({ docBase64, docName, author }) => {
-      const docx = await docxUpload(docName, docBase64);
+      const docx = await docxUpload(docName, docBase64, paidCpu);
       await reviseFile(docx.file, "accept", author);
       return textResult(JSON.stringify({ docxBase64: bytesToBase64(await docx.file.toBuffer()) }, null, 2));
     },
@@ -258,7 +260,7 @@ function createByteServer(usage?: () => Promise<HostedUsageReport>): McpServer {
       },
     },
     async ({ docBase64, docName, author }) => {
-      const docx = await docxUpload(docName, docBase64);
+      const docx = await docxUpload(docName, docBase64, paidCpu);
       await reviseFile(docx.file, "reject", author);
       return textResult(JSON.stringify({ docxBase64: bytesToBase64(await docx.file.toBuffer()) }, null, 2));
     },
@@ -283,10 +285,10 @@ function createByteServer(usage?: () => Promise<HostedUsageReport>): McpServer {
     },
     async ({ baseBase64, baseName, leftBase64, leftName, rightBase64, rightName, mergedBase64, mergedName }) => {
       const [base, left, right, merged] = await Promise.all([
-        docxUpload(baseName, baseBase64),
-        docxUpload(leftName, leftBase64),
-        docxUpload(rightName, rightBase64),
-        docxUpload(mergedName, mergedBase64),
+        docxUpload(baseName, baseBase64, paidCpu),
+        docxUpload(leftName, leftBase64, paidCpu),
+        docxUpload(rightName, rightBase64, paidCpu),
+        docxUpload(mergedName, mergedBase64, paidCpu),
       ]);
       const issues = traceClauses(base.ast.clauses, left.ast.clauses, right.ast.clauses, merged.ast.clauses);
       return textResult(JSON.stringify({ issues }, null, 2));
@@ -325,8 +327,8 @@ function publicMerge(result: { conflicts: unknown[]; untouchedParaIds: string[];
  * stands alone, so no Durable Object is required. Blame is omitted: it needs
  * a repository this Worker does not store.
  */
-export async function handleMcp(request: Request, options?: { usage?: () => Promise<HostedUsageReport> }): Promise<Response> {
-  const server = createByteServer(options?.usage);
+export async function handleMcp(request: Request, options?: { usage?: () => Promise<HostedUsageReport>; paidCpu?: boolean }): Promise<Response> {
+  const server = createByteServer(options?.usage, options?.paidCpu === true);
   const transport = new WebStandardStreamableHTTPServerTransport({
     sessionIdGenerator: undefined,
     enableJsonResponse: true,

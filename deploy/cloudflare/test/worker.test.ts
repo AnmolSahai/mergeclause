@@ -2,6 +2,7 @@ import { env } from "cloudflare:workers";
 import { createExecutionContext, waitOnExecutionContext } from "cloudflare:test";
 import { describe, expect, it } from "vitest";
 import worker from "../src/index.js";
+import { FREE_CPU_MAX_FILE_BYTES, assertFileCpuBudget, assertMergeCpuBudget } from "../src/bytes.js";
 import oracle from "./oracle/cases.json";
 
 const IncomingRequest = Request<unknown, IncomingRequestCfProperties>;
@@ -231,6 +232,15 @@ describe("worker", () => {
     const oversizedBody = (await oversized.json()) as { result: { isError?: boolean; content: Array<{ text: string }> } };
     expect(oversizedBody.result.isError).toBe(true);
     expect(oversizedBody.result.content[0]?.text).toContain("hosted server accepts");
+  });
+
+  it("refuses a free-plan merge and a file above the measured 2048 byte budget", () => {
+    expect(() => assertMergeCpuBudget(false)).toThrow(/10 ms/);
+    expect(() => assertMergeCpuBudget(false)).toThrow(/126,859/);
+    expect(() => assertFileCpuBudget("contract.docx", FREE_CPU_MAX_FILE_BYTES + 1, false)).toThrow(/2048/);
+    expect(() => assertFileCpuBudget("contract.docx", FREE_CPU_MAX_FILE_BYTES, false)).not.toThrow();
+    expect(() => assertMergeCpuBudget(true)).not.toThrow();
+    expect(() => assertFileCpuBudget("contract.docx", FREE_CPU_MAX_FILE_BYTES + 1, true)).not.toThrow();
   });
 
   it("rejects a non-docx upload with the shared package error", async () => {

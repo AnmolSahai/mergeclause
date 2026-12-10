@@ -18,6 +18,7 @@ export default defineConfig({
       miniflare: {
         bindings: {
           HOSTED_BILLING_SECRET: "test-billing-secret",
+          WORKERS_PAID_CPU: "true",
           TEST_MIGRATIONS: JSON.stringify(migrations),
         },
       },

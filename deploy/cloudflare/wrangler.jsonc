@@ -10,10 +10,11 @@
   "secrets": {
     "required": ["MERGECLAUSE_TOKEN"]
   },
-  // Workers Paid (standard usage model) only. Free plan CPU is 10 ms and rejects this field.
-  "limits": {
-    "cpu_ms": 60000
-  },
+  // Leave limits.cpu_ms unset so `wrangler deploy` succeeds on the free plan and on Workers Paid.
+  // Free CPU stays 10 ms. Paid CPU stays the platform default of 30 seconds.
+  // On Workers Paid, uncomment the next line and set WORKERS_PAID_CPU=true (dashboard or vars)
+  // to raise the cap to 60 s and accept real contract merges:
+  // "limits": { "cpu_ms": 60000 },
   "observability": {
     "enabled": true,
     "logs": { "enabled": true, "head_sampling_rate": 1 },
