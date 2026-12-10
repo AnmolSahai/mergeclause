@@ -1,0 +1,22 @@
+{
+  "$schema": "./node_modules/@stryker-mutator/core/schema/stryker-schema.json",
+  "packageManager": "pnpm",
+  "testRunner": "vitest",
+  "plugins": ["@stryker-mutator/vitest-runner"],
+  "mutate": [
+    "packages/core/src/merge/sentence-merge.ts",
+    "packages/core/src/diff/token-diff.ts",
+    "packages/core/src/ooxml/revision-ids.ts"
+  ],
+  "vitest": {
+    "configFile": "vitest.stryker.config.ts",
+    "related": false
+  },
+  "coverageAnalysis": "perTest",
+  "concurrency": 4,
+  "timeoutMS": 20000,
+  "dryRunTimeoutMinutes": 3,
+  "reporters": ["clear-text", "json"],
+  "jsonReporter": { "fileName": "stress-out/stryker.json" },
+  "ignorePatterns": ["stress-out", "corpus-cache", "torture-tests/out", "dist"]
+}

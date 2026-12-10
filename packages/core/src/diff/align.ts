@@ -10,23 +10,34 @@ export interface Alignment {
 }
 
 const SHINGLE_SIZE = 3;
-const MATCH_THRESHOLD = 0.42;
+export const ALIGN_MATCH_THRESHOLD = 0.42;
 
 export function alignClauses(left: readonly Clause[], right: readonly Clause[]): Alignment[] {
   const usedRight = new Set<number>();
   const pairs: Alignment[] = [];
   const unmatchedLeft: Clause[] = [];
+  const paraBuckets = new Map<string, number[]>();
+  right.forEach((clause, index) => {
+    if (!clause.paraId) return;
+    const bucket = paraBuckets.get(clause.paraId);
+    if (bucket) bucket.push(index);
+    else paraBuckets.set(clause.paraId, [index]);
+  });
+  const paraCursor = new Map<string, number>();
 
   for (const clause of left) {
     if (!clause.paraId) {
       unmatchedLeft.push(clause);
       continue;
     }
-    const index = right.findIndex((candidate, candidateIndex) => !usedRight.has(candidateIndex) && candidate.paraId === clause.paraId);
-    if (index < 0) {
+    const bucket = paraBuckets.get(clause.paraId);
+    const cursor = paraCursor.get(clause.paraId) ?? 0;
+    const index = bucket?.[cursor];
+    if (index === undefined) {
       unmatchedLeft.push(clause);
       continue;
     }
+    paraCursor.set(clause.paraId, cursor + 1);
     usedRight.add(index);
     const match = right[index]!;
     pairs.push({
@@ -58,7 +69,7 @@ export function alignClauses(left: readonly Clause[], right: readonly Clause[]):
       if (leftBody === rightBody) score = 1;
       else if (sharesPrefix(leftBody, rightBody)) score = Math.max(score, 0.85);
       if (clause.slot && entry.clause.slot && clause.slot !== entry.clause.slot) continue;
-      if (score >= MATCH_THRESHOLD) candidates.push({ leftIndex, rightIndex: entry.index, score });
+      if (score >= ALIGN_MATCH_THRESHOLD) candidates.push({ leftIndex, rightIndex: entry.index, score });
     }
   });
   candidates.sort((a, b) => b.score - a.score || a.leftIndex - b.leftIndex || a.rightIndex - b.rightIndex);

@@ -1,3 +1,5 @@
+import { MergeclauseError } from "../errors.js";
+import { PACKAGE_LIMITS } from "./limits.js";
 import { decodeXml } from "./xml.js";
 
 export interface XmlText {
@@ -25,7 +27,7 @@ export interface XmlElement {
 export type XmlNode = XmlText | XmlComment | XmlElement;
 
 export function parseFragment(xml: string): XmlNode[] {
-  return parseRange(xml, 0, xml.length).nodes;
+  return parseRange(xml, 0, xml.length, 0).nodes;
 }
 
 export function attrValue(attrs: string, name: string): string | undefined {
@@ -34,7 +36,10 @@ export function attrValue(attrs: string, name: string): string | undefined {
   return raw === undefined ? undefined : decodeXml(raw);
 }
 
-function parseRange(xml: string, start: number, end: number): { nodes: XmlNode[]; next: number } {
+function parseRange(xml: string, start: number, end: number, depth: number): { nodes: XmlNode[]; next: number } {
+  if (depth > PACKAGE_LIMITS.maxXmlDepth) {
+    throw new MergeclauseError(`XML nesting exceeds ${PACKAGE_LIMITS.maxXmlDepth}`, 3, "invalid");
+  }
   const nodes: XmlNode[] = [];
   let index = start;
   while (index < end) {
@@ -71,7 +76,7 @@ function parseRange(xml: string, start: number, end: number): { nodes: XmlNode[]
       continue;
     }
     const innerStart = tagClose + 1;
-    const inner = parseRange(xml, innerStart, end);
+      const inner = parseRange(xml, innerStart, end, depth + 1);
     const closeTag = `</${name}>`;
     if (!xml.startsWith(closeTag, inner.next)) {
       const raw = xml.slice(index, end);

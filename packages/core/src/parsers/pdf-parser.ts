@@ -6,6 +6,8 @@ import { getDocument, GlobalWorkerOptions } from "pdfjs-dist/legacy/build/pdf.mj
 import { assignNumbering } from "../ast/numbering.js";
 import { ClauseSchema, type Clause, type DocumentAst } from "../ast/schema.js";
 import { extractCrossRefs, extractDefinitions } from "../ast/terms.js";
+import { MergeclauseError } from "../errors.js";
+import { PACKAGE_LIMITS } from "../ooxml/limits.js";
 import { cleanExtractedText } from "../ast/text.js";
 
 const require = createRequire(import.meta.url);
@@ -57,6 +59,9 @@ export async function parsePdfBytes(data: Uint8Array): Promise<DocumentAst> {
   });
   const doc = (await task.promise) as PdfDocumentProxy;
   try {
+    if (doc.numPages > PACKAGE_LIMITS.maxPdfPages) {
+      throw new MergeclauseError(`pdf has ${doc.numPages} pages; limit is ${PACKAGE_LIMITS.maxPdfPages}`, 3, "invalid");
+    }
     const lines: PdfLine[] = [];
     for (let pageNumber = 1; pageNumber <= doc.numPages; pageNumber += 1) {
       const page = await doc.getPage(pageNumber);
@@ -105,20 +110,34 @@ function linesFromItems(items: unknown[], page: number, pageHeight: number): Pdf
     if (!current || Math.abs(currentY - y) > 3) groups.push([item]);
     else current.push(item);
   }
-  return groups.map((group) => {
+  return groups.flatMap((group) => {
     const ordered = [...group].sort((a, b) => (a.transform[4] ?? 0) - (b.transform[4] ?? 0));
+    const segments: PdfLine[] = [];
     let text = "";
     let lastEnd = 0;
+    let startX = ordered[0]?.transform[4] ?? 0;
+    const y = ordered[0]?.transform[5] ?? 0;
+    const flush = (): void => {
+      const trimmed = text.replace(/\s+/g, " ").trim();
+      if (trimmed) segments.push({ page, y, x: startX, text: trimmed, pageHeight });
+      text = "";
+    };
     for (const item of ordered) {
       const x = item.transform[4] ?? 0;
       const gap = x - lastEnd;
-      if (text && !text.endsWith(" ") && !item.str.startsWith(" ") && gap > 1.5) text += " ";
+      // A gap this wide is another column, not a justified word space.
+      if (text && gap > 72) {
+        flush();
+        startX = x;
+      } else if (text && !text.endsWith(" ") && !item.str.startsWith(" ") && gap > 1.5) {
+        text += " ";
+      }
+      if (!text) startX = x;
       text += item.str;
-      lastEnd = x + (item.width ?? 0);
+      lastEnd = x + (item.width ?? item.str.length * 6);
     }
-    const y = ordered[0]?.transform[5] ?? 0;
-    const x = ordered[0]?.transform[4] ?? 0;
-    return { page, y, x, text: text.replace(/\s+/g, " ").trim(), pageHeight };
+    flush();
+    return segments;
   });
 }
 
@@ -156,19 +175,46 @@ function isPageNumber(text: string): boolean {
 }
 
 function paragraphsFromLines(lines: readonly PdfLine[]): string[] {
-  const sorted = [...lines].sort((a, b) => a.page - b.page || b.y - a.y);
+  const byPage = new Map<number, PdfLine[]>();
+  for (const line of lines) {
+    const page = byPage.get(line.page) ?? [];
+    page.push(line);
+    byPage.set(line.page, page);
+  }
+  const paragraphs: string[] = [];
+  for (const page of [...byPage.keys()].sort((a, b) => a - b)) {
+    const columns = clusterColumns(byPage.get(page) ?? []);
+    for (const column of columns) paragraphs.push(...joinColumn(column));
+  }
+  return paragraphs;
+}
+
+function clusterColumns(lines: readonly PdfLine[]): PdfLine[][] {
+  const columns: PdfLine[][] = [];
+  for (const line of [...lines].sort((a, b) => a.x - b.x)) {
+    const column = columns.find((candidate) => Math.abs(columnX(candidate) - line.x) < 72);
+    if (column) column.push(line);
+    else columns.push([line]);
+  }
+  return columns.sort((a, b) => columnX(a) - columnX(b));
+}
+
+function columnX(lines: readonly PdfLine[]): number {
+  const values = lines.map((line) => line.x).sort((a, b) => a - b);
+  return values[Math.floor(values.length / 2)] ?? 0;
+}
+
+function joinColumn(lines: readonly PdfLine[]): string[] {
+  const sorted = [...lines].sort((a, b) => b.y - a.y);
   const paragraphs: string[][] = [];
   let current: PdfLine[] = [];
   for (const line of sorted) {
     const prev = current[current.length - 1];
-    const pageBreak = prev ? line.page !== prev.page : false;
     const gap = prev ? prev.y - line.y : 0;
-    if (!prev || pageBreak || gap > 18) {
+    if (!prev || gap > 18) {
       if (current.length > 0) paragraphs.push(current.map((item) => item.text));
       current = [line];
-    } else {
-      current.push(line);
-    }
+    } else current.push(line);
   }
   if (current.length > 0) paragraphs.push(current.map((item) => item.text));
   return paragraphs.map((parts) => parts.join(" "));

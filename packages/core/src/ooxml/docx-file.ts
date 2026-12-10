@@ -1,8 +1,10 @@
 import { readFile, writeFile } from "node:fs/promises";
 import JSZip from "jszip";
+import { openOfficeZip } from "./safe-zip.js";
 import { assertWellFormed } from "./xml.js";
 
-const ZIP_DATE = new Date("2026-01-15T00:00:00Z");
+// Local components, not UTC. JSZip stores the DOS timestamp from local fields, and the worker's zone is not Node's.
+const ZIP_DATE = new Date(2026, 0, 15, 0, 0, 0);
 
 export class DocxFile {
   private constructor(
@@ -16,7 +18,7 @@ export class DocxFile {
   }
 
   static async fromBuffer(buf: Uint8Array): Promise<DocxFile> {
-    const zip = await JSZip.loadAsync(buf);
+    const zip = await openOfficeZip(buf);
     return new DocxFile(zip);
   }
 
@@ -37,7 +39,7 @@ export class DocxFile {
   }
 
   setBytes(path: string, data: Uint8Array): void {
-    this.zip.file(path, data, { date: ZIP_DATE, compression: "DEFLATE" });
+    this.zip.file(path, data, { date: ZIP_DATE, compression: "DEFLATE", createFolders: false });
   }
 
   async xmlParts(): Promise<Array<{ path: string; xml: string }>> {
@@ -60,7 +62,7 @@ export class DocxFile {
 
   async toBuffer(): Promise<Uint8Array> {
     for (const [path, xml] of this.changed) {
-      this.zip.file(path, xml, { date: ZIP_DATE, compression: "DEFLATE" });
+      this.zip.file(path, xml, { date: ZIP_DATE, compression: "DEFLATE", createFolders: false });
     }
     return this.zip.generateAsync({
       type: "uint8array",
