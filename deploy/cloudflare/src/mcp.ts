@@ -58,7 +58,7 @@ function createByteServer(usage?: () => Promise<HostedUsageReport>): McpServer {
         description:
           "Show this hosted account's plan and how many tool calls remain in the current UTC month. This call is not counted. Contracts are not stored.",
         inputSchema: {},
-        annotations: { readOnlyHint: true },
+        annotations: { title: "Usage", readOnlyHint: true, destructiveHint: false },
       },
       async () => {
         const report = await usage();
@@ -73,6 +73,7 @@ function createByteServer(usage?: () => Promise<HostedUsageReport>): McpServer {
     "doc_semantic_diff",
     {
       description: "Semantically diff two .docx or .pdf contracts given as base64. Formatting and renumbering noise is suppressed. There is no filesystem.",
+      annotations: { title: "Semantic diff", readOnlyHint: true, destructiveHint: false },
       inputSchema: {
         leftBase64: z.string().describe("Base64 bytes of the left .docx or .pdf"),
         leftName: z.string().describe("File name, including .docx or .pdf"),
@@ -91,6 +92,7 @@ function createByteServer(usage?: () => Promise<HostedUsageReport>): McpServer {
     "doc_three_way_merge",
     {
       description: "Three-way merge of three base64 .docx files into native tracked changes. The result includes conflicts and the merged .docx as base64. Overlaps become margin comments.",
+      annotations: { title: "Three-way merge", readOnlyHint: true, destructiveHint: false },
       inputSchema: {
         baseBase64: z.string(),
         baseName: z.string(),
@@ -122,6 +124,7 @@ function createByteServer(usage?: () => Promise<HostedUsageReport>): McpServer {
     "doc_resolve_conflict",
     {
       description: "Re-run a three-way merge of base64 .docx files with explicit left, right, or base choices for conflict ids.",
+      annotations: { title: "Resolve conflict", readOnlyHint: true, destructiveHint: false },
       inputSchema: {
         baseBase64: z.string(),
         baseName: z.string(),
@@ -155,6 +158,7 @@ function createByteServer(usage?: () => Promise<HostedUsageReport>): McpServer {
     "doc_lint_playbook",
     {
       description: "Lint a base64 .docx or .pdf contract against YAML playbook text. Clause history is not available on this stateless Worker.",
+      annotations: { title: "Playbook lint", readOnlyHint: true, destructiveHint: false },
       inputSchema: {
         docBase64: z.string(),
         docName: z.string(),

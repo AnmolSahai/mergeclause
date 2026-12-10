@@ -85,4 +85,4 @@ What we merge:
 
 ## Security
 
-Report a vulnerability in private. [SECURITY.md](SECURITY.md) points at GitHub private vulnerability reporting. Do not file a public issue for a security report.
+Report a vulnerability in private. [SECURITY.md](SECURITY.md) points at GitHub private vulnerability reporting. If that form is unavailable, email hello@mergeclause.com and say that it is a security report. Do not file a public issue for a security report.

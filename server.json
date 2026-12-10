@@ -1,0 +1,37 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.AnmolSahai/mergeclause",
+  "title": "mergeclause",
+  "description": "Three-way merge, semantic diff, and playbook lint for Word and PDF contracts.",
+  "websiteUrl": "https://mergeclause.com",
+  "repository": {
+    "url": "https://github.com/AnmolSahai/mergeclause",
+    "source": "github"
+  },
+  "version": "0.1.0",
+  "packages": [
+    {
+      "registryType": "npm",
+      "registryBaseUrl": "https://registry.npmjs.org",
+      "identifier": "mergeclause-mcp",
+      "version": "0.1.0",
+      "transport": {
+        "type": "stdio"
+      }
+    }
+  ],
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://mcp.mergeclause.com/mcp",
+      "headers": [
+        {
+          "name": "Authorization",
+          "description": "Bearer mc_live_ key. Leave unset when the client uses OAuth.",
+          "isRequired": false,
+          "isSecret": true
+        }
+      ]
+    }
+  ]
+}
