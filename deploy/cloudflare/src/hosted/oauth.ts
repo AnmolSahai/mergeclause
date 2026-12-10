@@ -197,7 +197,7 @@ function consentPage(
   <p>After you allow this, tokens are sent to <strong>${escapeHtml(description.redirectHost)}</strong>.</p>
   ${loopback}
   <p>Scope: ${scopes}.</p>
-  <p>Paste the API key for your account. The key is checked and is not stored in the grant. Contracts are not stored.</p>
+  <p>Paste the API key for your account. The key is checked and is not stored in the grant. The Free plan may store documents. The Hosted plan ($19/month) has no data storage.</p>
   <form method="post">
     <input type="hidden" name="handle" value="${escapeHtml(handle)}">
     <label for="apiKey">API key</label>

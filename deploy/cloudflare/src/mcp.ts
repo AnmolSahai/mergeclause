@@ -73,7 +73,7 @@ function createByteServer(usage?: () => Promise<HostedUsageReport>, paidCpu = fa
       HOSTED_USAGE_TOOL,
       {
         description:
-          "Show this hosted account's plan and how many tool calls remain in the current UTC month. This call is not counted. Contracts are not stored.",
+          "Show this hosted account's plan and how many tool calls remain in the current UTC month. This call is not counted. The Free plan may store documents. The Hosted plan ($19/month) has no data storage.",
         inputSchema: {},
         annotations: { title: "Usage", readOnlyHint: true, destructiveHint: false },
       },

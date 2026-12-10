@@ -64,16 +64,16 @@ npx mergeclause check --rules playbook.yaml contract.docx
 
 Nothing to install. The endpoint is `https://mcp.mergeclause.com/mcp`.
 
-| Plan | Price | Tool calls per UTC month |
-| --- | --- | --- |
-| Free | $0 | 50 |
-| Hosted | $19/month | 1,000 |
+| Plan | Price | Tool calls per UTC month | Documents |
+| --- | --- | --- | --- |
+| Free | $0 | 50 | May store documents |
+| Hosted | $19/month | 1,000 | No data storage |
 
 Tools: `usage`, `doc_semantic_diff`, `doc_three_way_merge`, `doc_resolve_conflict`, `doc_lint_playbook`, `doc_read_text`, `doc_list_revisions`, `doc_accept_revisions`, `doc_reject_revisions`, `doc_trace_merge`.
 
 The local stdio server is `npx mergeclause mcp`. Its tools are `doc_semantic_diff`, `doc_three_way_merge`, `doc_resolve_conflict`, `doc_lint_playbook`, `doc_clause_blame`, `doc_read_text`, `doc_list_revisions`, `doc_accept_revisions`, `doc_reject_revisions`, `doc_trace_merge`, and `license_status`.
 
-Auth is an `Authorization: Bearer mc_live_...` key, or OAuth. A lost or rotated key is handled at [mergeclause.com/manage](https://mergeclause.com/manage). Client setup is in [docs/hosted-mcp.md](docs/hosted-mcp.md). The server does not store contracts. Document bytes are read for the request and then discarded.
+Auth is an `Authorization: Bearer mc_live_...` key, or OAuth. A lost or rotated key is handled at [mergeclause.com/manage](https://mergeclause.com/manage). Client setup is in [docs/hosted-mcp.md](docs/hosted-mcp.md). The Free plan may store documents. The Hosted plan ($19/month) has no data storage.
 
 ```json
 {

@@ -14,16 +14,16 @@ A self-host deploy is a different Wrangler config, so it does not create the D1 
 
 ## What is stored
 
-The hosted server does not store contracts. Document bytes are read to answer the request and then discarded. Clause history and blame are not offered, because they need a repository.
+The Free plan may store documents. The Hosted plan ($19/month) has no data storage. Clause history and blame are not offered, because they need a repository.
 
 The hosted database stores the account email, a SHA-256 hash of each API key (the key itself is returned once), the plan, Stripe customer and subscription ids, and the monthly tool-call count. OAuth grants and dynamic client registrations live in KV. Props on a grant are the account id. The API key is not written into the grant.
 
 ## Plans
 
-| Plan | Price | Tool calls per UTC calendar month |
-| --- | --- | --- |
-| Free | $0 | 50 |
-| Hosted | $19/month | 1,000 |
+| Plan | Price | Tool calls per UTC calendar month | Documents |
+| --- | --- | --- | --- |
+| Free | $0 | 50 | May store documents |
+| Hosted | $19/month | 1,000 | No data storage |
 
 `tools/call` counts only after the tool succeeds. A call the tool rejects is not counted, and a platform failure that kills the isolate is not counted because the counter runs after the result is produced. `initialize`, `tools/list`, and the `usage` tool do not count. A batch of JSON-RPC messages is rejected; send one message per request.
 
@@ -203,7 +203,7 @@ In `worker/webhook.ts`, when the plan is `hosted`, do not sign a commercial lice
 4. If the response has `apiKey`, email it once with Resend, using the Stripe event id as the idempotency key. If `duplicate` is true, do not send again. If the account already existed, the response has no key; the email can say the hosted plan is now paid and the current key still works.
 5. A non-hosted plan must not call `/internal/billing`.
 
-Pricing page (`src/pages/pricing.astro` and `pricing.md`): add a Hosted card at $19/month for 1,000 tool calls, and a free card at 50 calls. The paid button is a Payment Link. The free button posts to a new landing route that calls `POST /internal/accounts` and emails the key. State that contracts are not stored and that blame and clause history are not on this plan. This card is not the $499 commercial license, and it is not the free Community license.
+Pricing page (`src/pages/pricing.astro` and `pricing.md`): add a Hosted card at $19/month for 1,000 tool calls, and a free card at 50 calls. The paid button is a Payment Link. The free button posts to a new landing route that calls `POST /internal/accounts` and emails the key. State that the Free plan may store documents and that the Hosted plan ($19/month) has no data storage. Blame and clause history are not on this plan. This card is not the $499 commercial license, and it is not the free Community license.
 
 Payment Link: Checkout Session metadata `plan` = `hosted`. Subscription metadata `plan` = `hosted`. Price is $19 USD per month.
 
