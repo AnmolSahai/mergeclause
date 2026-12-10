@@ -1,8 +1,8 @@
 import { mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { execFileSync } from "node:child_process";
 import fc from "fast-check";
+import { validateDocx } from "./validate-docx.js";
 import { describe, expect, it } from "vitest";
 import { buildDocx, type DocxParagraphInput } from "../src/ooxml/build-docx.js";
 import { extractParagraphPlainText, sliceParagraphs } from "../src/ooxml/paragraphs.js";
@@ -85,10 +85,7 @@ describe("fuzz merge invariants", () => {
         return path;
       }),
     );
-    const dotnet = process.env.DOTNET_ROOT ? join(process.env.DOTNET_ROOT, "dotnet") : "dotnet";
-    const log = execFileSync(dotnet, ["run", "--project", "tools/ooxml-validate", "-c", "Release", "--", ...files], {
-      encoding: "utf8",
-    });
+    const log = await validateDocx(files);
     for (const file of files) expect(log).toContain(`OK ${file}`);
   }, 120_000);
 });

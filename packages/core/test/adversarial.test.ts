@@ -1,8 +1,8 @@
 import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { execFileSync } from "node:child_process";
 import { beforeAll, describe, expect, it } from "vitest";
+import { validateDocx } from "./validate-docx.js";
 import { diffText } from "../src/diff/token-diff.js";
 import { semanticDiff } from "../src/diff/semantic.js";
 import { mergeDocuments } from "../src/merge/three-way.js";
@@ -250,10 +250,7 @@ describe("adversarial corpus", () => {
       );
       expect(issues, item.name).toEqual([]);
     }
-    const dotnet = process.env.DOTNET_ROOT ? join(process.env.DOTNET_ROOT, "dotnet") : "dotnet";
-    const log = execFileSync(dotnet, ["run", "--project", "tools/ooxml-validate", "-c", "Release", "--", ...files], {
-      encoding: "utf8",
-    });
+    const log = await validateDocx(files);
     expect(log).not.toContain("FAIL");
     for (const file of files) expect(log).toContain(`OK ${file}`);
   });
