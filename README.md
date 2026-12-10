@@ -42,9 +42,9 @@
 | Merge | `mergeclause merge` writes `w:ins` / `w:del` into a copy of the base `.docx`. Same-sentence overlaps stay a conflict. Different sentences in one paragraph merge. |
 | Semantic diff | `mergeclause diff --semantic` compares `.docx` and PDF and drops formatting noise. |
 | Conflict resolve | An overlap stays base text and exits 2. The comment starts `Conflict 1: both sides edited 2. Liability.` The CLI prints `Conflict 1: 2. Liability (path 2)`. `doc_resolve_conflict` re-runs that merge as `left`, `right`, or `base`. |
-| Redline text | `mergeclause text --accepted` or `--rejected` prints the document as if every revision were accepted or rejected. |
-| Revisions | `mergeclause revisions --json` lists author, date, type, and location. `accept` and `reject` write a new file, for every author or one `--author`. |
-| Trace | `mergeclause trace` reports accepted text that did not come from base, left, or right. |
+| Redline text | `mergeclause text --accepted` or `--rejected` prints the document as if every revision were accepted or rejected. The MCP tool is `doc_read_text`. |
+| Revisions | `mergeclause revisions --json` lists author, date, type, and location. `accept` and `reject` take required `--out` and optional `--author`. The MCP tools are `doc_list_revisions`, `doc_accept_revisions`, and `doc_reject_revisions`. |
+| Trace | `mergeclause trace --base --left --right --merged` reports accepted text that did not come from base, left, or right. The MCP tool is `doc_trace_merge`. |
 | Playbook lint | `mergeclause check --rules playbook.yaml` exits 0 or 1. |
 | MCP | Local `mergeclause-mcp`, or the hosted server at `https://mcp.mergeclause.com/mcp`. |
 
@@ -85,6 +85,8 @@ Nothing to install. The endpoint is `https://mcp.mergeclause.com/mcp`.
 | Hosted | $19/month | 1,000 |
 
 Tools: `usage`, `doc_semantic_diff`, `doc_three_way_merge`, `doc_resolve_conflict`, `doc_lint_playbook`.
+
+The local stdio server is `npx mergeclause mcp`. Its tools are `doc_semantic_diff`, `doc_three_way_merge`, `doc_resolve_conflict`, `doc_lint_playbook`, `doc_clause_blame`, `doc_read_text`, `doc_list_revisions`, `doc_accept_revisions`, `doc_reject_revisions`, `doc_trace_merge`, and `license_status`.
 
 Auth is an `Authorization: Bearer mc_live_...` key, or OAuth. A lost or rotated key is handled at [mergeclause.com/manage](https://mergeclause.com/manage). Client setup is in [docs/hosted-mcp.md](docs/hosted-mcp.md). The server does not store contracts. Document bytes are read for the request and then discarded.
 

@@ -348,7 +348,7 @@ Report a vulnerability in private: [SECURITY.md](../SECURITY.md).
 ## Layout
 
 - `packages/core` (`mergeclause-core`) parses `.docx` and PDF, aligns clauses, tags the diff, lints the playbook, writes the three-way OOXML merge, and stores `.mergeclause`.
-- `packages/cli` (`mergeclause`) is `init`, `commit`, `log`, `blame`, `diff`, `merge`, `check`, `license`, and `mcp`.
+- `packages/cli` (`mergeclause`) is `init`, `commit`, `log`, `blame`, `diff`, `merge`, `text`, `revisions`, `accept`, `reject`, `trace`, `check`, `license`, and `mcp`.
 - `packages/mcp` (`mergeclause-mcp`) serves the `doc_*` tools and read-only `license_status` over stdio, or streamable HTTP with `mergeclause-mcp --http`.
 - `deploy/cloudflare` is the self-host Worker (`POST /diff`, `POST /merge`, `POST /lint`, and `/mcp`) and, with `wrangler.hosted.jsonc`, the hosted MCP server. The hosted config stores accounts and monthly call counts. It does not store contracts.
 - `torture-tests` generates the fixtures and holds the end-to-end cases.

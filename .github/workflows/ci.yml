@@ -70,3 +70,36 @@ jobs:
             torture-tests/out/merged/*.json
             torture-tests/out/bench-02.json
           if-no-files-found: warn
+
+  pack-install:
+    name: pack install (${{ matrix.os }}, node ${{ matrix.node }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+        node: [22, 24]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.33.4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build
+        run: pnpm build
+
+      - name: Generate sample documents
+        run: pnpm generate-fixtures
+
+      - name: Pack, install into an empty directory, and run the README quickstart
+        run: node scripts/pack-install-smoke.mjs
