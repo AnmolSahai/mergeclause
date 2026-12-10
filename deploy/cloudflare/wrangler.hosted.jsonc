@@ -1,0 +1,40 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "mergeclause-mcp",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-10",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "alias": {
+    "node:module": "./shims/node-module.ts"
+  },
+  "vars": {
+    "HOSTED": "true",
+    "HOSTED_RESOURCE": "https://mcp.mergeclause.com/mcp"
+  },
+  // Placeholder ids. Replace both before the first deploy. Commands are in docs/hosted-mcp.md.
+  "d1_databases": [
+    {
+      "binding": "HOSTED_DB",
+      "database_name": "mergeclause-hosted",
+      "database_id": "00000000-0000-4000-8000-000000000001",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "kv_namespaces": [
+    {
+      "binding": "OAUTH_KV",
+      "id": "00000000000000000000000000000000"
+    }
+  ],
+  "secrets": {
+    "required": ["HOSTED_BILLING_SECRET"]
+  },
+  "routes": [{ "pattern": "mcp.mergeclause.com", "custom_domain": true }],
+  "observability": {
+    "enabled": true,
+    "logs": { "enabled": true, "head_sampling_rate": 1 },
+    "traces": { "enabled": true, "head_sampling_rate": 0.01 }
+  },
+  "workers_dev": false,
+  "preview_urls": false
+}

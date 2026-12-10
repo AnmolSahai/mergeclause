@@ -234,6 +234,12 @@ The server name is `mergeclause`, version `0.1.0`. The stdio server exposes thes
 | `doc_clause_blame` | Blame clauses in a `.mergeclause` repository. |
 | `license_status` | Read the local commercial license. Offline and read-only. It does not phone home. |
 
+### Hosted
+
+`https://mcp.mergeclause.com/mcp` is the hosted server. Add that URL in Cursor, Claude, or ChatGPT. Nothing is installed. The free plan is 50 tool calls per UTC month. The paid plan is $19/month for 1,000. Setup for each client is in [docs/hosted-mcp.md](docs/hosted-mcp.md).
+
+The hosted server does not store contracts. Document bytes are read to answer the request and then discarded. Clause history and blame are not on this server. It stores the account email, a hash of each API key, the plan, Stripe customer and subscription ids, OAuth grants, and the monthly tool-call count.
+
 ## Torture tests
 
 `torture-tests/generate.ts` builds cases 01–08. Those fixtures are gitignored. Case 09 is a Word file committed under `torture-tests/09-real-world-msa/`.
@@ -302,7 +308,7 @@ AGPL-3.0 for open source and evaluation. Proprietary products need a commercial 
 - `packages/core` (`mergeclause-core`) parses `.docx` and PDF, aligns clauses, tags the diff, lints the playbook, writes the three-way OOXML merge, and stores `.mergeclause`.
 - `packages/cli` (`mergeclause`) is `init`, `commit`, `log`, `blame`, `diff`, `merge`, `check`, `license`, and `mcp`.
 - `packages/mcp` (`mergeclause-mcp`) serves the `doc_*` tools and read-only `license_status` over stdio, or streamable HTTP with `mergeclause-mcp --http`.
-- `deploy/cloudflare` is a stateless Worker: `POST /diff`, `POST /merge`, `POST /lint`, and `/mcp`.
+- `deploy/cloudflare` is the self-host Worker (`POST /diff`, `POST /merge`, `POST /lint`, and `/mcp`) and, with `wrangler.hosted.jsonc`, the hosted MCP server. The hosted config stores accounts and monthly call counts. It does not store contracts.
 - `torture-tests` generates the fixtures and holds the end-to-end cases.
 - `tools/ooxml-validate` is the Open XML SDK checker used by `word-gate`.
 - `assets` holds the banner, wordmark, terminal transcript, and merge diagram.

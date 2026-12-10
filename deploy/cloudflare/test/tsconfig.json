@@ -6,6 +6,6 @@
     "resolveJsonModule": true,
     "noEmit": true
   },
-  "include": ["./**/*.ts", "../src/**/*.ts", "../worker-configuration.d.ts", "../shims/**/*.ts", "../../../packages/core/src/types/**/*.d.ts"],
+  "include": ["./**/*.ts", "../src/**/*.ts", "../worker-configuration.d.ts", "../hosted-env.d.ts", "../shims/**/*.ts", "../../../packages/core/src/types/**/*.d.ts"],
   "exclude": ["write-oracle.ts"]
 }
