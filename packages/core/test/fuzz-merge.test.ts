@@ -8,6 +8,7 @@ import { buildDocx, type DocxParagraphInput } from "../src/ooxml/build-docx.js";
 import { extractParagraphPlainText, sliceParagraphs } from "../src/ooxml/paragraphs.js";
 import { mergeDocuments } from "../src/merge/three-way.js";
 import { traceClauses, transformXml } from "../src/merge/revisions.js";
+import { auditPackageReferences } from "../src/ooxml/package-refs.js";
 import { parseDocxBuffer } from "../src/parsers/docx-parser.js";
 import { collectRevisionIds } from "../src/ooxml/revision-ids.js";
 
@@ -73,6 +74,7 @@ describe("fuzz merge invariants", () => {
         expect(identicalText).toBe(oneSidedText);
         expect(traceClauses(base.ast.clauses, left.ast.clauses, right.ast.clauses, out.ast.clauses)).toEqual([]);
         expect(out.ast.comments.filter((comment) => comment.author === "Ada")).toHaveLength(1);
+        expect(await auditPackageReferences(out.file, [base.file, left.file, right.file])).toEqual([]);
         if (samples.length < 4) samples.push(merged.docx);
       }),
       { seed: 20261215, numRuns: 20, endOnFailure: true },

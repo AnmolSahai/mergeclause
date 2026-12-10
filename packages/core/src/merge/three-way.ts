@@ -6,10 +6,11 @@ import { MergeclauseError } from "../errors.js";
 import { PRODUCT_TITLE } from "../product.js";
 import { parseDocx, type ParsedDocx } from "../parsers/docx-parser.js";
 import { DocxFile } from "../ooxml/docx-file.js";
-import { addCommentAnchors } from "../ooxml/paragraphs.js";
+import { addCommentAnchors, splitParagraph } from "../ooxml/paragraphs.js";
 import { CONTENT_TYPES, REL_TYPES, wordDate } from "../ooxml/xml.js";
 import { ensureContentOverride, ensureRelationship } from "../ooxml/xml.js";
 import {
+  commentKey,
   ensureCommentStyles,
   mergeCommentModels,
   renderCommentsExtendedXml,
@@ -19,7 +20,8 @@ import {
   renderPeopleXml,
   type CommentDraft,
 } from "./comments.js";
-import { insertedParagraph, revisionRuns, rewriteDocument, wrapAnchors, type ParagraphPiece } from "./ooxml-writer.js";
+import { commentSpans, placeCommentSpans, type CommentSpan } from "./comment-place.js";
+import { insertedParagraph, revisionRuns, rewriteDocument, type ParagraphPiece } from "./ooxml-writer.js";
 import { applyParagraphHunks, rewriteParagraphText } from "./run-edit.js";
 import { planSentenceMerge, type AttributedHunk } from "./sentence-merge.js";
 import { mergeStoryParts } from "./stories.js";
@@ -203,29 +205,101 @@ export async function mergeDocuments(input: MergeInput): Promise<MergeResult> {
     people: [...input.base.ast.people, ...input.left.ast.people, ...input.right.ast.people],
   });
   const baseCommentIds = new Set(input.base.ast.comments.map((comment) => comment.id));
-  const newCommentsByPara = new Map<string, string[]>();
+  const idByKey = new Map(mergedComments.comments.map((comment) => [commentKey(comment), comment.id]));
+  const inputKeys = new Set(
+    [...input.base.ast.comments, ...input.left.ast.comments, ...input.right.ast.comments].map((comment) => commentKey(comment)),
+  );
+  const placedCommentIds = new Set<string>();
+  const spansByBase = new Map<string, CommentSpan[]>();
+  const spansByInsert = new Map<string, CommentSpan[]>();
+  const collectSpans = (
+    comments: readonly CommentModel[],
+    clauses: readonly Clause[],
+    view: SideView,
+  ): void => {
+    const baseOfSide = new Map<string, string>();
+    for (const [baseId, clause] of view.byBase) baseOfSide.set(clause.id, baseId);
+    const byLocalId = new Map(comments.map((comment) => [comment.id, comment]));
+    for (const clause of clauses) {
+      if (!clause.rawXml) continue;
+      for (const span of commentSpans(clause.rawXml)) {
+        const source = byLocalId.get(span.id);
+        if (!source) continue;
+        const outputId = idByKey.get(commentKey(source));
+        if (!outputId || baseCommentIds.has(outputId) || placedCommentIds.has(outputId)) continue;
+        placedCommentIds.add(outputId);
+        const placement: CommentSpan = { id: outputId, start: span.start, end: span.end };
+        const baseId = baseOfSide.get(clause.id);
+        if (baseId) {
+          const list = spansByBase.get(baseId) ?? [];
+          list.push(placement);
+          spansByBase.set(baseId, list);
+        } else {
+          const list = spansByInsert.get(clause.id) ?? [];
+          list.push(placement);
+          spansByInsert.set(clause.id, list);
+        }
+      }
+    }
+  };
+  collectSpans(input.left.ast.comments, input.left.ast.clauses, leftView);
+  collectSpans(input.right.ast.comments, input.right.ast.clauses, rightView);
+
+  const conflictIdsByPara = new Map<string, string[]>();
   for (const comment of mergedComments.comments) {
-    if (baseCommentIds.has(comment.id) || !comment.anchorParaId) continue;
-    const list = newCommentsByPara.get(comment.anchorParaId) ?? [];
+    if (inputKeys.has(commentKey(comment)) || !comment.anchorParaId) continue;
+    const list = conflictIdsByPara.get(comment.anchorParaId) ?? [];
     list.push(comment.id);
-    newCommentsByPara.set(comment.anchorParaId, list);
+    conflictIdsByPara.set(comment.anchorParaId, list);
   }
+  const orphanInsertIds = new Map<string, string[]>();
+  for (const [anchor, plans] of insertPlans) {
+    const host = anchor === null ? firstParaId : paraIdOfAnchor.get(anchor);
+    if (!host) continue;
+    for (const plan of plans) {
+      if (plan.type !== "conflict") continue;
+      for (const clause of [plan.left, plan.right]) {
+        for (const span of spansByInsert.get(clause.id) ?? []) {
+          const list = orphanInsertIds.get(host) ?? [];
+          list.push(span.id);
+          orphanInsertIds.set(host, list);
+        }
+      }
+    }
+  }
+  const usedTwins = new Set<string>();
+  const spansForInsert = (plan: InsertPlan, afterBaseId: string | null): CommentSpan[] => {
+    if (plan.type !== "insert") return [];
+    const own = spansByInsert.get(plan.clause.id) ?? [];
+    const other = plan.author === "left" ? rightView : leftView;
+    const twin = other.inserts.find(
+      (item) =>
+        !usedTwins.has(item.clause.id) &&
+        item.afterBaseId === afterBaseId &&
+        item.clause.id !== plan.clause.id &&
+        canonicalCompareText(item.clause.text) === canonicalCompareText(plan.clause.text),
+    );
+    if (twin) usedTwins.add(twin.clause.id);
+    return [...own, ...(twin ? (spansByInsert.get(twin.clause.id) ?? []) : [])];
+  };
 
   const pieces: ParagraphPiece[] = [];
   const untouchedParaIds: string[] = [];
   const leading = insertPlans.get(null) ?? [];
   for (const plan of leading) {
-    const rendered = renderInsert(plan, leftAuthor, rightAuthor, date, usedParaIds, newCommentsByPara);
+    const rendered = renderInsert(plan, leftAuthor, rightAuthor, date, usedParaIds, spansForInsert(plan, null));
     if (rendered) pieces.push(rendered);
   }
   for (const row of rows) {
     const paraId = row.base.paraId;
-    const extraIds = paraId ? (newCommentsByPara.get(paraId) ?? []) : [];
-    const piece = renderRow(row, leftView, rightView, leftAuthor, rightAuthor, date, extraIds, warnings);
+    const extraIds = paraId ? [...(conflictIdsByPara.get(paraId) ?? []), ...(orphanInsertIds.get(paraId) ?? [])] : [];
+    let piece = renderRow(row, leftView, rightView, leftAuthor, rightAuthor, date, extraIds, warnings);
+    const spans = spansByBase.get(row.base.id) ?? [];
+    if (spans.length > 0) piece = { xml: placeCommentSpans(piece.xml, spans), frozen: false };
     pieces.push({ anchor: row.base.index, ...piece });
     if (piece.frozen && paraId) untouchedParaIds.push(paraId);
     for (const plan of insertPlans.get(row.base.id) ?? []) {
-      const rendered = renderInsert(plan, leftAuthor, rightAuthor, date, usedParaIds, newCommentsByPara);
+      const rendered = renderInsert(plan, leftAuthor, rightAuthor, date, usedParaIds, spansForInsert(plan, row.base.id));
       if (rendered) pieces.push({ ...rendered, anchor: row.base.index });
     }
   }
@@ -259,6 +333,9 @@ export async function mergeDocuments(input: MergeInput): Promise<MergeResult> {
     await ensureCommentParts(file);
   }
   await file.assertWellFormed();
+  if ((await file.xmlParts()).some((part) => /<w:customXml\b/.test(part.xml))) {
+    warnings.push("output contains w:customXml; Word will strip the wrapper and keep the contents");
+  }
   const conflicts = materializeConflicts(rows, insertPlans, leftView, rightView, mergedComments.comments);
   return {
     docx: await file.toBuffer(),
@@ -547,20 +624,17 @@ function renderInsert(
   rightAuthor: string,
   date: string,
   usedParaIds: Set<string>,
-  commentsByPara: Map<string, string[]>,
+  spans: readonly CommentSpan[],
 ): ParagraphPiece | undefined {
   if (plan.type === "conflict") {
     // The comment hangs on the neighboring base paragraph. A placeholder run
     // would be accepted text that is in neither draft, which trace rejects.
-    const ids = commentsByPara.get(plan.paraId) ?? [];
-    if (ids.length === 0) return undefined;
-    return { anchor: "lead", xml: insertedParagraph(plan.paraId, wrapAnchors("", ids), { author: PRODUCT_TITLE, date }), frozen: false };
+    return undefined;
   }
   const paraId = allocateParaId(usedParaIds);
   const author = plan.author === "left" ? leftAuthor : rightAuthor;
-  const anchorIds = plan.clause.paraId ? (commentsByPara.get(plan.clause.paraId) ?? []) : [];
-  const inner = wrapAnchors(revisionRuns([{ op: "insert", text: plan.clause.text }], author, date), anchorIds);
-  if (plan.clause.paraId) commentsByPara.set(paraId, anchorIds);
+  let inner = revisionRuns([{ op: "insert", text: plan.clause.text }], author, date);
+  if (spans.length > 0) inner = splitParagraph(placeCommentSpans(`<w:p>${inner}</w:p>`, spans)).inner;
   return { anchor: "lead", xml: insertedParagraph(paraId, inner, { author, date }), frozen: false };
 }
 

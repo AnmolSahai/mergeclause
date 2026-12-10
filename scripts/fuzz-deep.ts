@@ -7,6 +7,8 @@ import { jaccard, shingles } from "../packages/core/src/diff/align.ts";
 import { canonicalCompareText } from "../packages/core/src/ast/text.ts";
 import { mergeDocuments, type MergeResult } from "../packages/core/src/merge/three-way.ts";
 import { traceClauses, transformXml } from "../packages/core/src/merge/revisions.ts";
+import { DocxFile } from "../packages/core/src/ooxml/docx-file.ts";
+import { auditPackageReferences } from "../packages/core/src/ooxml/package-refs.ts";
 import { parseDocxBuffer, type ParsedDocx } from "../packages/core/src/parsers/docx-parser.ts";
 import { extractParagraphPlainText, sliceParagraphs } from "../packages/core/src/ooxml/paragraphs.ts";
 import { collectRevisionIds } from "../packages/core/src/ooxml/revision-ids.ts";
@@ -305,6 +307,8 @@ async function check(sample: Sample): Promise<{ docx: Uint8Array; note?: string 
   if (got !== want) throw new Error(`accept mismatch\n${got}\n!=\n${want}`);
   const issues = traceClauses(base.ast.clauses, left.ast.clauses, right.ast.clauses, merged.out.ast.clauses);
   if (issues.length > 0) throw new Error(`trace ${issues.map((issue) => issue.reason).join("; ")}`);
+  const references = await auditPackageReferences(await DocxFile.fromBuffer(merged.result.docx), [base.file, left.file, right.file]);
+  if (references.length > 0) throw new Error(`references ${references.join("; ")}`);
   const ada = merged.out.ast.comments.filter((comment) => comment.author === "Ada");
   if (ada.length !== 1) throw new Error(`comment count ${ada.length}`);
   const once = transformXml(merged.xml, "reject");
@@ -465,5 +469,4 @@ function countReasons(failures: readonly Failure[]): Record<string, number> {
   return counts;
 }
 
-void shrink;
 void main();
