@@ -2,7 +2,7 @@
 
 Self-hosting is allowed under AGPLv3. If you modify mergeclause and let others use it over a network, you must offer them your source, qualify for the Community license, or buy a commercial license.
 
-The image installs the packages built from this repository. `0.1.0` is not on npm. The default entrypoint is the `mergeclause` CLI. The process runs as uid 10001. For a merge that writes into the mount, pass `--user "$(id -u):$(id -g)"`.
+The image installs the packages built from this repository, not the copies on npm. The default entrypoint is the `mergeclause` CLI. The process runs as uid 10001. For a merge that writes into the mount, pass `--user "$(id -u):$(id -g)"`.
 
 ```bash
 docker build -t mergeclause .
