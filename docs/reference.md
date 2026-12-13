@@ -213,7 +213,7 @@ The same operations are MCP tools `doc_read_text`, `doc_list_revisions`, `doc_ac
 npx mergeclause diff contract.docx return.pdf --semantic
 ```
 
-`0.1.0` is not on npm yet. From a checkout, `pnpm exec mergeclause` is the same CLI.
+`0.1.0` is on npm. From a checkout, `pnpm exec mergeclause` is the same CLI.
 
 ### Deploy on Docker
 

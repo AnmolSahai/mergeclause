@@ -58,7 +58,7 @@ npx mergeclause merge --base base.docx --left left.docx --right right.docx --out
 npx mergeclause check --rules playbook.yaml contract.docx
 ```
 
-`mergeclause`, `mergeclause-mcp`, and `mergeclause-core` publish to npm on launch day. Until that publish, the same CLI from this checkout is `pnpm exec mergeclause`.
+`mergeclause`, `mergeclause-mcp`, and `mergeclause-core` 0.1.0 are on npm. From this checkout, the same CLI is `pnpm exec mergeclause`.
 
 ## Hosted MCP
 
@@ -100,7 +100,7 @@ The check never blocks or changes a command. No key is normal AGPL use.
 | [Commercial](COMMERCIAL_LICENSE.md) | [$499/month](https://buy.stripe.com/6oUeVd08GfKScUL16n0gw03) or [$4,990/year](https://buy.stripe.com/dRm3cv9Jg56e5sjg1h0gw04) | Everyone else who wants those commercial rights. No time-limited free trial. Questions: [hello@mergeclause.com](mailto:hello@mergeclause.com). |
 
 <details>
-<summary>From a checkout, before npm publish</summary>
+<summary>From a checkout</summary>
 
 Node.js 22 or newer, and pnpm 10.33.4.
 
