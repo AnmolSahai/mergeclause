@@ -1,0 +1,7 @@
+{
+  "name": "mergeclause-workers-spike",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "description": "Local spike: mergeclause-core inside a Cloudflare Worker. Not published."
+}

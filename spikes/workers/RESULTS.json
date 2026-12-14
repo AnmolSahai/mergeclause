@@ -1,0 +1,274 @@
+{
+  "measuredAt": "2026-12-09T22:24:59.424Z",
+  "node": "v22.23.5",
+  "wrangler": "4.172.1",
+  "runtime": {
+    "domMatrix": "undefined",
+    "imageData": "undefined",
+    "path2d": "undefined",
+    "offscreenCanvas": "undefined",
+    "worker": "undefined",
+    "webAssembly": "object",
+    "messageChannel": "function",
+    "processString": "[object process]",
+    "versions": {
+      "node": "24.22.2",
+      "v8": "",
+      "modules": "",
+      "zlib": "",
+      "brotli": "",
+      "zstd": "",
+      "ares": "",
+      "napi": "",
+      "llhttp": "",
+      "nghttp2": "",
+      "acorn": "",
+      "ada": "",
+      "simdutf": "",
+      "nbytes": "",
+      "ncrypto": "",
+      "uvwasi": "",
+      "uv": "",
+      "openssl": "",
+      "sqlite": "",
+      "icu": "",
+      "undici": "",
+      "simdjson": "",
+      "unicode": "",
+      "cldr": "",
+      "tz": "",
+      "cjs_module_lexer": "",
+      "amaro": "",
+      "merve": ""
+    },
+    "memoryUsage": {
+      "rss": 0,
+      "heapTotal": 0,
+      "heapUsed": 0,
+      "external": 0,
+      "arrayBuffers": 0
+    },
+    "processError": "The process.cpuUsage method is not implemented"
+  },
+  "nodeSemanticDiffCase02Changes": 1,
+  "case02PdfDiff": {
+    "label": "case 02 docx vs pdf",
+    "status": 200,
+    "error": null,
+    "byteIdenticalToCliStdout": true,
+    "cliStdoutBytes": 481,
+    "workerTextBytes": 481,
+    "wallMs": {
+      "samples": [
+        4,
+        2,
+        3
+      ],
+      "median": 3
+    },
+    "clientWallMs": {
+      "samples": [
+        8.843358999999964,
+        7.061950999999681,
+        6.603467000000364
+      ],
+      "median": 7.061950999999681
+    },
+    "cpuUserMicros": {
+      "samples": [
+        null,
+        null,
+        null
+      ],
+      "median": null
+    },
+    "cpuSystemMicros": {
+      "samples": [
+        null,
+        null,
+        null
+      ],
+      "median": null
+    },
+    "heapUsedAfter": {
+      "samples": [
+        0,
+        0,
+        0
+      ],
+      "median": 0
+    },
+    "rssAfter": {
+      "samples": [
+        0,
+        0,
+        0
+      ],
+      "median": 0
+    }
+  },
+  "case09DocxDiff": {
+    "label": "case 09 base vs left",
+    "status": 200,
+    "error": null,
+    "byteIdenticalToCliStdout": true,
+    "cliStdoutBytes": 1093,
+    "workerTextBytes": 1093,
+    "wallMs": {
+      "samples": [
+        44,
+        29,
+        27
+      ],
+      "median": 29
+    },
+    "clientWallMs": {
+      "samples": [
+        50.05269599999974,
+        34.99621900000011,
+        33.1913669999999
+      ],
+      "median": 34.99621900000011
+    },
+    "cpuUserMicros": {
+      "samples": [
+        null,
+        null,
+        null
+      ],
+      "median": null
+    },
+    "cpuSystemMicros": {
+      "samples": [
+        null,
+        null,
+        null
+      ],
+      "median": null
+    },
+    "heapUsedAfter": {
+      "samples": [
+        0,
+        0,
+        0
+      ],
+      "median": 0
+    },
+    "rssAfter": {
+      "samples": [
+        0,
+        0,
+        0
+      ],
+      "median": 0
+    }
+  },
+  "case09Merge": {
+    "status": 200,
+    "error": null,
+    "byteIdenticalToNodeMergeDocuments": true,
+    "cliMerge": {
+      "byteIdentical": false,
+      "workerBytes": 128434,
+      "cliBytes": 128440,
+      "normalizedXmlEqual": true,
+      "differingPartsAfterStrippingWDate": []
+    },
+    "conflictsJsonEqual": true,
+    "workerBytes": 128434,
+    "engineBytes": 128434,
+    "conflictCount": 1,
+    "wallMs": {
+      "samples": [
+        82,
+        81,
+        83
+      ],
+      "median": 82
+    },
+    "clientWallMs": {
+      "samples": [
+        92.27022099999976,
+        91.79061000000002,
+        93.28814199999988
+      ],
+      "median": 92.27022099999976
+    },
+    "cpuUserMicros": {
+      "samples": [
+        null,
+        null,
+        null
+      ],
+      "median": null
+    },
+    "cpuSystemMicros": {
+      "samples": [
+        null,
+        null,
+        null
+      ],
+      "median": null
+    },
+    "heapUsedAfter": {
+      "samples": [
+        0,
+        0,
+        0
+      ],
+      "median": 0
+    },
+    "rssAfter": {
+      "samples": [
+        0,
+        0,
+        0
+      ],
+      "median": 0
+    }
+  },
+  "nodeWallMs": {
+    "case02DiffWallMs": {
+      "samples": [
+        5.239114000000427,
+        4.252653999999893,
+        7.030467999999928
+      ],
+      "median": 5.239114000000427
+    },
+    "case09DiffWallMs": {
+      "samples": [
+        41.607980000000225,
+        43.80229499999996,
+        40.88193799999999
+      ],
+      "median": 41.607980000000225
+    },
+    "case09MergeWallMs": {
+      "samples": [
+        143.66668000000027,
+        150.25832999999966,
+        106.3312820000001
+      ],
+      "median": 143.66668000000027
+    }
+  },
+  "bundle": {
+    "ok": true,
+    "stdout": "\n ⛅️ wrangler 4.172.1\n────────────────────\nTotal Upload: 3711.02 KiB / gzip: 780.86 KiB\nNo bindings found.\n--dry-run: exiting now.\n\n",
+    "upload": {
+      "raw": "3711.02 KiB",
+      "gzip": "780.86 KiB"
+    },
+    "exact": {
+      "uncompressedBytes": 3800086,
+      "gzipBytes": 799596
+    }
+  },
+  "notes": [
+    "wallMs is performance.now() inside the Worker around the engine call.",
+    "cpuUserMicros comes from process.cpuUsage() when the runtime exposes it. Local workerd does not report billed Workers CPU time.",
+    "heapUsedAfter and rssAfter are process.memoryUsage() after the call, not a peak sampler.",
+    "CLI merge stamps w:date from the clock and has no date flag, so the docx comparison is against mergeDocuments with the same date the Worker received."
+  ]
+}

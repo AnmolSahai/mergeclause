@@ -1,0 +1,17 @@
+{
+  "name": "mergeclause-workers-spike",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-09",
+  "compatibility_flags": ["nodejs_compat"],
+  "alias": {
+    "node:module": "./shims/node-module.ts"
+  },
+  "observability": {
+    "enabled": true,
+    "traces": {
+      "enabled": true
+    }
+  },
+  "workers_dev": false,
+  "preview_urls": false
+}
