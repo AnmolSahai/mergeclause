@@ -2,8 +2,8 @@ import JSZip from "jszip";
 import { MergeclauseError } from "../errors.js";
 import { PACKAGE_LIMITS } from "./limits.js";
 
-// Local components, not UTC. JSZip stores the DOS timestamp from local fields, and the worker's zone is not Node's.
-const ZIP_DATE = new Date(2026, 0, 15, 0, 0, 0);
+// JSZip writes UTC fields into the ZIP header. Keep Node and Worker output byte-identical.
+export const ZIP_DATE = new Date("2026-01-15T00:00:00Z");
 const SIG_LOCAL = 0x04034b50;
 const SIG_CENTRAL = 0x02014b50;
 const SIG_EOCD = 0x06054b50;

@@ -59,8 +59,8 @@ export function cleanExtractedText(input: string): string {
 
 export function numericValues(text: string): string[] {
   const values = new Set<string>();
-  for (const match of text.matchAll(/\b\d+(?:\.\d+)?\b/g)) {
-    values.add(String(Number(match[0])));
+  for (const match of text.matchAll(/\b(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?\b/g)) {
+    values.add(String(Number(match[0].replaceAll(",", ""))));
   }
   for (const match of text.matchAll(WORD_PATTERN)) {
     const word = match[1]?.toLowerCase();

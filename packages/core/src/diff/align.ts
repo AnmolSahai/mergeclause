@@ -49,12 +49,14 @@ export function alignClauses(left: readonly Clause[], right: readonly Clause[]):
     });
   }
 
-  const shingleCache = new Map<string, Set<string>>();
+  // Fallback IDs such as p0 are local to a document. Two clauses with that
+  // ID can contain completely different text after an insertion or deletion.
+  const shingleCache = new Map<Clause, Set<string>>();
   const shinglesOf = (clause: Clause): Set<string> => {
-    const cached = shingleCache.get(clause.id);
+    const cached = shingleCache.get(clause);
     if (cached) return cached;
     const built = shingles(canonicalCompareText(clause.body));
-    shingleCache.set(clause.id, built);
+    shingleCache.set(clause, built);
     return built;
   };
 
@@ -68,6 +70,14 @@ export function alignClauses(left: readonly Clause[], right: readonly Clause[]):
       let score = jaccard(leftShingles, shinglesOf(entry.clause));
       if (leftBody === rightBody) score = 1;
       else if (sharesPrefix(leftBody, rightBody)) score = Math.max(score, 0.85);
+      else if (
+        score < ALIGN_MATCH_THRESHOLD && !clause.paraId && !entry.clause.paraId &&
+        clause.source === entry.clause.source && clause.index === entry.clause.index
+      ) {
+        // One changed number can break every three-word shingle in a short
+        // clause. Use single words as a fallback, below exact matches.
+        score = Math.min(0.8, jaccard(shingles(leftBody, 1), shingles(rightBody, 1)));
+      }
       if (clause.slot && entry.clause.slot && clause.slot !== entry.clause.slot) continue;
       if (score >= ALIGN_MATCH_THRESHOLD) candidates.push({ leftIndex, rightIndex: entry.index, score });
     }
