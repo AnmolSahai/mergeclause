@@ -303,6 +303,45 @@ describe("hosted MCP", () => {
     expect(overFreeResult.content[0]?.text).toContain("free");
   });
 
+  it("keeps a replacement subscription paid when the previous cancellation arrives late", async () => {
+    const suffix = crypto.randomUUID().replace(/-/gu, "");
+    const email = `resubscribe-${suffix}@example.com`;
+    async function bill(subscription: string, event: string, type: string) {
+      const response = await call("/internal/billing", {
+        method: "POST",
+        headers: { authorization: BILLING, "content-type": "application/json" },
+        body: JSON.stringify({
+          email,
+          stripeCustomerId: `cus_${subscription}_${suffix}`,
+          stripeSubscriptionId: `sub_${subscription}_${suffix}`,
+          stripeStatus: type === "customer.subscription.deleted" ? "canceled" : "active",
+          stripeEventId: `evt_${event}_${suffix}`,
+          stripeEventType: type,
+        }),
+      });
+      expect(response.status).toBe(200);
+      return response.json<{ accountId: string; plan: string; stripeStatus: string; duplicate: boolean }>();
+    }
+
+    const first = await bill("old", "first", "checkout.session.completed");
+    const replacement = await bill("new", "second", "checkout.session.completed");
+    expect(replacement).toMatchObject({ accountId: first.accountId, plan: "paid", created: false });
+
+    for (const duplicate of [false, true]) {
+      const late = await bill("old", "late", "customer.subscription.deleted");
+      expect(late).toMatchObject({ accountId: first.accountId, plan: "paid", stripeStatus: "active", duplicate });
+      expect(late).not.toHaveProperty("apiKey");
+    }
+    const row = await database()
+      .prepare("SELECT stripe_customer_id, stripe_subscription_id FROM accounts WHERE id = ?")
+      .bind(first.accountId)
+      .first();
+    expect(row).toEqual({ stripe_customer_id: `cus_new_${suffix}`, stripe_subscription_id: `sub_new_${suffix}` });
+
+    const current = await bill("new", "current", "customer.subscription.deleted");
+    expect(current).toMatchObject({ plan: "free", stripeStatus: "canceled" });
+  });
+
   it("rotates an API key and refuses to move an email onto another account", async () => {
     const firstEmail = `rotate-${crypto.randomUUID()}@example.com`;
     const secondEmail = `other-${crypto.randomUUID()}@example.com`;

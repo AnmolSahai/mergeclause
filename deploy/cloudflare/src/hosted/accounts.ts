@@ -212,6 +212,8 @@ async function updateBillingAccount(
   now: Date,
 ): Promise<Account> {
   const nowIso = now.toISOString();
+  // An email can match a replacement subscription. Check the current ID at
+  // write time so a delayed downgrade is recorded without changing that account.
   await db.batch([
     db
       .prepare(
@@ -222,9 +224,10 @@ async function updateBillingAccount(
           stripe_subscription_id = ?,
           stripe_status = ?,
           updated_at = ?
-        WHERE id = ?`,
+        WHERE id = ?
+          AND (? = 'paid' OR stripe_subscription_id IS NULL OR stripe_subscription_id = ?)`,
       )
-      .bind(input.email, plan, input.stripeCustomerId, input.stripeSubscriptionId, status, nowIso, accountId),
+      .bind(input.email, plan, input.stripeCustomerId, input.stripeSubscriptionId, status, nowIso, accountId, plan, input.stripeSubscriptionId),
     db.prepare("INSERT INTO billing_events (stripe_event_id, received_at) VALUES (?, ?)").bind(input.stripeEventId, nowIso),
   ]);
   const account = await getAccount(db, accountId);
