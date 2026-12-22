@@ -94,14 +94,14 @@ async function main() {
   process.stdout.write(packed.stdout);
 
   await run("npm", ["init", "-y"], installDir);
-  const tarballs = ["mergeclause-core-0.1.0.tgz", "mergeclause-mcp-0.1.0.tgz", "mergeclause-0.1.0.tgz"].map((name) =>
-    join(packDir, name),
-  );
+  // check-pack has verified the exact set of tarballs against the workspace manifests.
+  const tarballs = (await readdir(packDir)).filter((name) => name.endsWith(".tgz")).map((name) => join(packDir, name));
   await run("npm", ["install", "--install-links", ...tarballs], installDir);
   await assertNoInstallScripts(join(installDir, "node_modules"));
 
   const version = await expectRun("npx", ["mergeclause", "--version"], installDir);
-  if (!version.stdout.includes("0.1.0")) throw new Error(`--version did not report 0.1.0\n${version.stdout}`);
+  const cliManifest = JSON.parse(await readFile(join(repoRoot, "packages", "cli", "package.json"), "utf8"));
+  if (version.stdout.trim() !== cliManifest.version) throw new Error(`--version did not report ${cliManifest.version}\n${version.stdout}`);
   const help = await expectRun("npx", ["mergeclause", "--help"], installDir);
   for (const command of ["init", "commit", "log", "blame", "diff", "merge", "text", "revisions", "accept", "reject", "trace", "check", "mcp", "license"]) {
     if (!help.stdout.includes(command)) throw new Error(`--help is missing ${command}`);

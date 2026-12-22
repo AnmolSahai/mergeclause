@@ -9,7 +9,11 @@ if (!dir) {
 }
 
 const tarballs = readdirSync(dir).filter((name) => name.endsWith(".tgz")).sort();
-const expected = ["mergeclause-0.1.0.tgz", "mergeclause-core-0.1.0.tgz", "mergeclause-mcp-0.1.0.tgz"];
+const expected = ["cli", "core", "mcp"].map((pkg) => {
+  const path = new URL(`../packages/${pkg}/package.json`, import.meta.url);
+  const { name, version } = JSON.parse(readFileSync(path, "utf8"));
+  return `${name}-${version}.tgz`;
+}).sort();
 if (tarballs.join("\n") !== expected.join("\n")) {
   throw new Error(`expected ${expected.join(", ")}, got ${tarballs.join(", ")}`);
 }
@@ -52,6 +56,7 @@ for (const name of tarballs) {
   if (!packedCommercial.equals(commercial)) throw new Error(`${name} COMMERCIAL_LICENSE.md does not match the repository file`);
 
   const manifest = JSON.parse(execFileSync("tar", ["-xOf", tarballPath, "package/package.json"], { encoding: "utf8" }));
+  if (name !== `${manifest.name}-${manifest.version}.tgz`) throw new Error(`${name} does not match its manifest`);
   const deps = JSON.stringify(manifest.dependencies ?? {});
   if (deps.includes("workspace:")) throw new Error(`${name} still depends on workspace:`);
   if (manifest.engines?.node !== ">=22") throw new Error(`${name} engines.node is ${manifest.engines?.node}, expected >=22`);
@@ -60,12 +65,12 @@ for (const name of tarballs) {
     throw new Error(`${name} exports are ${JSON.stringify(manifest.exports)}`);
   }
   if (manifest.license !== "AGPL-3.0-only") throw new Error(`${name} license field is ${manifest.license}`);
-  if (name.startsWith("mergeclause-0.1.0")) {
+  if (manifest.name === "mergeclause") {
     if (manifest.bin?.mergeclause !== "./dist/index.js") throw new Error("bin is not ./dist/index.js");
     const bin = execFileSync("tar", ["-xOf", tarballPath, "package/dist/index.js"], { encoding: "utf8" });
     if (!bin.startsWith("#!/usr/bin/env node")) throw new Error("dist/index.js is missing the node shebang");
   }
-  if (name.startsWith("mergeclause-mcp-")) {
+  if (manifest.name === "mergeclause-mcp") {
     if (manifest.bin?.["mergeclause-mcp"] !== "./dist/bin.js") throw new Error("mcp bin is not ./dist/bin.js");
     const bin = execFileSync("tar", ["-xOf", tarballPath, "package/dist/bin.js"], { encoding: "utf8" });
     if (!bin.startsWith("#!/usr/bin/env node")) throw new Error("dist/bin.js is missing the node shebang");

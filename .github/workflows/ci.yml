@@ -74,7 +74,7 @@ jobs:
           mkdir -p /tmp/mergeclause-install
           cd /tmp/mergeclause-install
           npm init -y
-          npm install --install-links /tmp/mergeclause-pack/mergeclause-core-0.1.0.tgz /tmp/mergeclause-pack/mergeclause-mcp-0.1.0.tgz /tmp/mergeclause-pack/mergeclause-0.1.0.tgz
+          npm install --install-links /tmp/mergeclause-pack/*.tgz
           npx mergeclause --help
 
       - uses: actions/upload-artifact@v4
