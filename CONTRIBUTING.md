@@ -53,7 +53,7 @@ pnpm build
 pnpm generate-fixtures
 ```
 
-`pnpm install` installs the workspace. `pnpm build` writes `packages/cli/dist/index.js`, and `pnpm exec mergeclause` runs that file. `pnpm generate-fixtures` writes synthetic contracts under `torture-tests/fixtures/`. Those fixtures are gitignored. Case 09 is already in the repository.
+After `pnpm build`, run `node packages/cli/dist/index.js --help` from the repository root. `pnpm generate-fixtures` writes synthetic contracts under `torture-tests/fixtures/`. Those fixtures are gitignored. Case 09 is already in the repository.
 
 ## Tests
 

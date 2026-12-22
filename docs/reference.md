@@ -84,10 +84,10 @@ pnpm build
 pnpm generate-fixtures
 ```
 
-`pnpm build` writes `packages/cli/dist/index.js`. `pnpm exec mergeclause` runs that file. `pnpm generate-fixtures` writes the synthetic contracts under `torture-tests/fixtures/` (gitignored). Case 09 is already in the repository.
+`pnpm build` writes the CLI to `packages/cli/dist/index.js`. `pnpm generate-fixtures` writes the synthetic contracts under `torture-tests/fixtures/` (gitignored). Case 09 is already in the repository.
 
 ```bash
-pnpm exec mergeclause diff \
+node packages/cli/dist/index.js diff \
   torture-tests/fixtures/02-sneaky-pdf-return/msa.docx \
   torture-tests/fixtures/02-sneaky-pdf-return/return.pdf \
   --semantic
@@ -97,7 +97,7 @@ Case 01 applies both reviewer edits. Nothing overlaps, so the exit status is 0.
 
 ```bash
 mkdir -p torture-tests/out
-pnpm exec mergeclause merge \
+node packages/cli/dist/index.js merge \
   --base torture-tests/fixtures/01-parallel-tax-privacy/base.docx \
   --left torture-tests/fixtures/01-parallel-tax-privacy/tax.docx \
   --right torture-tests/fixtures/01-parallel-tax-privacy/privacy.docx \
@@ -115,7 +115,7 @@ pnpm exec mergeclause merge \
 Case 07 edits the same clause on both sides. The base sentence stays, one comment quotes both proposals, and the exit status is 2.
 
 ```bash
-pnpm exec mergeclause merge \
+node packages/cli/dist/index.js merge \
   --base torture-tests/fixtures/07-overlap-conflict/base.docx \
   --left torture-tests/fixtures/07-overlap-conflict/left.docx \
   --right torture-tests/fixtures/07-overlap-conflict/right.docx \
@@ -131,7 +131,7 @@ pnpm exec mergeclause merge \
 ```
 
 ```bash
-pnpm exec mergeclause check \
+node packages/cli/dist/index.js check \
   --rules torture-tests/playbook.yaml \
   torture-tests/fixtures/08-playbook/clean.docx
 ```
@@ -142,7 +142,7 @@ playbook check passed
 ```
 
 ```bash
-pnpm exec mergeclause check \
+node packages/cli/dist/index.js check \
   --rules torture-tests/playbook.yaml \
   torture-tests/fixtures/08-playbook/violations.docx
 ```
@@ -160,12 +160,12 @@ The commit hash covers the timestamp, so a second run mints different hashes. Th
 ```bash
 mkdir -p torture-tests/out
 cp torture-tests/fixtures/01-parallel-tax-privacy/base.docx torture-tests/out/contract.docx
-pnpm exec mergeclause init
-pnpm exec mergeclause commit -m "baseline" torture-tests/out/contract.docx
+node packages/cli/dist/index.js init
+node packages/cli/dist/index.js commit -m "baseline" torture-tests/out/contract.docx
 cp torture-tests/fixtures/01-parallel-tax-privacy/tax.docx torture-tests/out/contract.docx
-pnpm exec mergeclause commit -m "tax edit" torture-tests/out/contract.docx
-pnpm exec mergeclause log
-pnpm exec mergeclause blame torture-tests/out/contract.docx
+node packages/cli/dist/index.js commit -m "tax edit" torture-tests/out/contract.docx
+node packages/cli/dist/index.js log
+node packages/cli/dist/index.js blame torture-tests/out/contract.docx
 ```
 
 ```text
@@ -213,7 +213,7 @@ The same operations are MCP tools `doc_read_text`, `doc_list_revisions`, `doc_ac
 npx mergeclause diff contract.docx return.pdf --semantic
 ```
 
-`0.1.0` is on npm. From a checkout, `pnpm exec mergeclause` is the same CLI.
+`0.1.0` is on npm. To run the build from your checkout, use `node packages/cli/dist/index.js`.
 
 ### Deploy on Docker
 
