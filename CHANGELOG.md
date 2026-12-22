@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Added `mergeclause-core/browser` for comparing DOCX bytes and open PDF.js documents in memory. See the [browser guide](docs/launch/browser-core.md).
 - Fixed false replacements and missing conflict comments in Word documents without unique paragraph IDs. Grouped currency amounts now count as one number in playbooks, and clause numbering no longer counts toward a unit cap.
 - Merged DOCX archives use the same ZIP timestamps across time zones.
 - A late cancellation for a previous hosted subscription no longer cancels its replacement.

@@ -1,5 +1,5 @@
-import type { SemanticDiff, SemanticChange } from "./semantic.js";
-import { tagRank } from "./semantic.js";
+import type { SemanticDiff, SemanticChange } from "./compare.js";
+import { tagRank } from "./compare.js";
 import type { SemanticTag } from "../ast/schema.js";
 
 export function formatSemanticDiff(diff: SemanticDiff): string {

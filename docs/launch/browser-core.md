@@ -1,60 +1,66 @@
-# Can mergeclause-core run in a browser?
+# Comparing contracts in a browser
 
-No. Importing the package pulls Node built-ins into the module graph, so a browser cannot evaluate it. The dependencies are pure JavaScript. There is no native addon.
+The `mergeclause-core/browser` entry point in this checkout compares documents in memory. The published 0.1.0 package predates that entry. To try it before the next release, build and pack the core from the repository root and install the resulting tarball in the browser project.
 
-Measured on 2026-12-10 with esbuild 0.28.2, bundling `packages/core/src/index.ts` from this checkout.
+```sh
+pnpm install --frozen-lockfile
+pnpm --filter mergeclause-core build
+pnpm --filter mergeclause-core pack
+```
 
-## What fails
+## Compare two Word files
 
-`esbuild --bundle --platform=browser --format=esm` exits 1. It reported 19 unresolved imports. The first ones are `node:module` and `node:path` in `packages/core/src/parsers/pdf-parser.ts`, `node:fs/promises` in `packages/core/src/ooxml/docx-file.ts`, and `node:fs/promises` in `packages/core/src/merge/three-way.ts`.
+The arguments to this function are browser `File` objects. For large files, run the comparison in a Web Worker so the page stays responsive.
 
-Those imports are at the top of the files. The package entry re-exports the file APIs (`semanticDiffFiles`, `mergeFiles`, `lintFile`, `blameFile`, `licenseStatus`) and the in-memory APIs from the same modules. A browser that imports `mergeclause-core` evaluates the Node imports even if the page only calls `parseDocxBuffer`.
+```ts
+import { parseDocxBuffer, semanticDiff, diffText } from "mergeclause-core/browser";
 
-Node built-ins imported from `packages/core/src`:
+async function compare(original: File, revised: File) {
+  const left = await parseDocxBuffer(new Uint8Array(await original.arrayBuffer()));
+  const right = await parseDocxBuffer(new Uint8Array(await revised.arrayBuffer()));
+  const result = semanticDiff(left.ast, right.ast, {
+    leftLabel: original.name,
+    rightLabel: revised.name,
+    semantic: true,
+  });
+  return result.changes.map((change) => ({
+    ...change,
+    hunks: diffText(change.before, change.after),
+  }));
+}
+```
 
-| Module | Built-ins |
-| --- | --- |
-| `license.ts` | `node:crypto`, `node:fs/promises`, `node:os`, `node:path` |
-| `repo/history.ts` | `node:fs/promises`, `node:path` |
-| `repo/store.ts` | `node:crypto`, `node:fs/promises`, `node:path` |
-| `diff/lint.ts` | `node:fs/promises` |
-| `parsers/parse.ts` | `node:path` |
-| `parsers/pdf-parser.ts` | `node:fs/promises`, `node:module`, `node:path`, `node:url` |
-| `merge/comments.ts` | `node:crypto` |
-| `merge/three-way.ts` | `node:fs/promises`, `node:path` |
-| `ooxml/docx-file.ts` | `node:fs/promises` |
+Each hunk has an `op` of `equal`, `delete`, or `insert`, and a `text` string. Render document text and file names with `textContent`. For CLI-style output, call `formatSemanticDiff(result)` on the original result.
 
-`DocxFile.fromBuffer` itself only uses JSZip. `parseDocxBuffer`, `semanticDiff` on two document trees, `mergeDocuments`, `lintDocument`, and `parsePlaybook` do not need a filesystem once the bytes and the YAML are in memory. They are not reachable from a browser entry today, because they live in files that also import `node:fs`.
+The browser reader uses the same archive limits and XML checks as the CLI. Its `file` property supports reading a part with `file.text(path)`. Merge, revision writing, clause history and other filesystem operations remain in the Node entry.
 
-The PDF parser loads `pdfjs-dist/legacy/build/pdf.mjs` and resolves the worker and `standard_fonts/` with `createRequire`. That is the Node build of pdf.js. A page would use `pdfjs-dist/build/pdf.mjs` and a worker URL instead.
+## Compare a PDF
 
-## Bundle size
+Load the browser build of PDF.js and its matching worker from the same origin. After configuring the worker URL for your bundler, pass an open PDF.js document to `parsePdfDocument`. The caller closes it. This function returns the document tree directly, so it can replace either `left.ast` or `right.ast` above.
 
-The Node bundle includes pdf.js. The worker file is not inside the bundle. `pdf-parser.ts` loads it at runtime with `require.resolve`.
+```ts
+import { getDocument } from "pdfjs-dist/build/pdf.mjs";
+import { parsePdfDocument } from "mergeclause-core/browser";
 
-| Artifact | Raw | gzip |
-| --- | --- | --- |
-| Entry bundle, unminified | 1,765,498 | 338,912 |
-| Entry bundle, minified | 801,701 | 241,197 |
-| Same bundle, minified, `pdfjs-dist` external | 426,474 | 127,936 |
-| `pdfjs-dist` legacy `pdf.worker.mjs` (loaded beside the Node bundle) | 2,346,450 | 509,622 |
-| `pdfjs-dist` legacy `standard_fonts/` | 780,306 | |
-| Browser `pdf.mjs` | 658,371 | 132,948 |
-| Browser `pdf.worker.min.mjs` | 1,375,838 | 402,193 |
+async function readPdf(file: File) {
+  const task = getDocument({ data: new Uint8Array(await file.arrayBuffer()), isEvalSupported: false });
+  try {
+    return await parsePdfDocument(await task.promise);
+  } finally {
+    await task.destroy();
+  }
+}
+```
 
-Of the unminified entry bundle, 790,579 bytes are `pdfjs-dist`. The rest of the weight is `yaml`, `zod`, `jszip`, `fast-xml-parser`, `diff-match-patch`, and about 122,328 bytes of `packages/core/src`.
+PDF extraction requires a text layer. If either file has no readable text, tell the user to check for a scan and run OCR first. An empty result alone cannot establish that a scanned contract was unchanged.
 
-A docx-only page, after a browser entry that does not import the PDF parser or the repository store, is on the order of the 128KB gzip figure. A page that also diffs PDFs adds the browser pdf.js build and its worker, about 133KB plus 402KB gzip, and does not use the legacy Node loader.
+## Bundle check
 
-## What a zero-install page would take
+From the root, after the core build, the following command tests the browser module graph. The default `mergeclause-core` entry imports Node APIs and is intended for Node programs.
 
-A static page, not a flag on the current package.
+```sh
+pnpm dlx esbuild@0.28.2 packages/core/dist/browser.js --bundle --platform=browser --format=esm --minify --outfile=/tmp/mergeclause-browser.js
+gzip -nc /tmp/mergeclause-browser.js | wc -c
+```
 
-1. A browser entry that imports only the in-memory functions, from modules that do not import `node:fs`, `node:path`, `node:os`, `node:module`, or `node:crypto` at the top. The file-path wrappers stay in the Node entry.
-2. Replace `createHash` in comment ids with Web Crypto, or keep that call in the Node-only comment writer.
-3. An `<input type="file">` that passes `ArrayBuffer`s into `parseDocxBuffer`. The page prints the semantic diff and offers the merged `.docx` as a download. No server.
-4. PDF is a second step: the browser build of pdf.js, a worker URL, and no `standard_fonts` directory read. Skip it for a docx-only demo.
-5. Clause history stays out. `.mergeclause` is a directory on disk. IndexedDB would be a separate store.
-6. Ship the page as static files. The minified docx engine is small enough to vendor. Do not load the Node bundle in the page and shim `fs`. The shim would not implement the path APIs the file wrappers call, and it would still download pdf.js.
-
-No npm install is required for a visitor once that page exists. Building the page still needs a bundle step in this repository.
+The full browser entry measured about 160 KiB compressed with esbuild 0.28.2. PDF.js and its worker are separate. A DOCX-only application can omit both.
