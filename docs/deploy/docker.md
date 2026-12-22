@@ -21,13 +21,13 @@ Path tools read and write the mounted volume.
 docker run -i --rm -v "$PWD:/work" -w /work --entrypoint mergeclause-mcp mergeclause
 ```
 
-Streamable HTTP listens on port 8787. Set `MERGECLAUSE_MCP_TOKEN` to require `Authorization: Bearer`. `GET /health` does not require the token.
+For streamable HTTP, set `MERGECLAUSE_MCP_TOKEN` to a strong random value and export it before starting the container. The server listens on all interfaces inside the container so Docker can forward the port. Only the host's loopback address publishes it. Send `Authorization: Bearer <token>` to `http://127.0.0.1:8787/mcp`. `GET /health` is public.
 
 ```bash
-docker run --rm -p 8787:8787 \
+docker run --rm -p 127.0.0.1:8787:8787 \
   -e MERGECLAUSE_MCP_TOKEN \
   -v "$PWD:/work" -w /work \
-  --entrypoint mergeclause-mcp mergeclause --http --port 8787
+  --entrypoint mergeclause-mcp mergeclause --http --host 0.0.0.0 --port 8787
 ```
 
-`docker compose run --rm mergeclause diff a.docx b.pdf` uses the CLI service. `docker compose up mcp-http` serves HTTP. The token is `MERGECLAUSE_MCP_TOKEN` in the environment.
+`docker compose run --rm mergeclause diff a.docx b.pdf` uses the CLI service. `docker compose up mcp-http` uses the same host port and requires the same exported token.

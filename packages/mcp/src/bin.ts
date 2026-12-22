@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { serveHttp } from "./http.js";
+import { DEFAULT_HTTP_HOST, serveHttp } from "./http.js";
 import { serveStdio } from "./server.js";
 
 function flagValue(name: string): string | undefined {
@@ -16,7 +16,7 @@ async function main(): Promise<void> {
     return;
   }
   const portText = flagValue("--port") ?? process.env.PORT ?? "8787";
-  const host = flagValue("--host") ?? process.env.HOST ?? "0.0.0.0";
+  const host = flagValue("--host") ?? process.env.HOST ?? DEFAULT_HTTP_HOST;
   const port = Number(portText);
   if (!Number.isInteger(port) || port < 0 || port > 65535) throw new Error(`invalid port ${portText}`);
   const token = process.env.MERGECLAUSE_MCP_TOKEN;

@@ -1,10 +1,12 @@
 import { createServer as createHttpServer, type IncomingMessage, type ServerResponse } from "node:http";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
+import { MergeclauseError } from "mergeclause-core";
 import { bearerMatches } from "./auth.js";
 import { createServer } from "./server.js";
 
 const MAX_BODY = 8 * 1024 * 1024;
+export const DEFAULT_HTTP_HOST = "127.0.0.1";
 
 export interface ServeHttpOptions {
   port?: number;
@@ -23,9 +25,17 @@ interface Session {
 }
 
 export async function serveHttp(options: ServeHttpOptions = {}): Promise<HttpServerHandle> {
-  const host = options.host ?? "0.0.0.0";
+  const host = options.host ?? DEFAULT_HTTP_HOST;
   const port = options.port ?? 8787;
   const token = options.token;
+  // These tools can read and write files with the server process's permissions.
+  if (!token?.trim() && ![DEFAULT_HTTP_HOST, "::1", "localhost"].includes(host)) {
+    throw new MergeclauseError(
+      "Set MERGECLAUSE_MCP_TOKEN to serve HTTP beyond localhost, or use --host 127.0.0.1",
+      3,
+      "usage",
+    );
+  }
   const sessions = new Map<string, Session>();
   const http = createHttpServer((req, res) => {
     void handle(req, res, sessions, token).catch((error: unknown) => {
@@ -34,8 +44,12 @@ export async function serveHttp(options: ServeHttpOptions = {}): Promise<HttpSer
       res.end(JSON.stringify({ error: message }));
     });
   });
-  await new Promise<void>((resolve) => {
-    http.listen(port, host, () => resolve());
+  await new Promise<void>((resolve, reject) => {
+    http.once("error", reject);
+    http.listen(port, host, () => {
+      http.off("error", reject);
+      resolve();
+    });
   });
   const address = http.address();
   const bound = typeof address === "object" && address !== null ? address.port : port;
