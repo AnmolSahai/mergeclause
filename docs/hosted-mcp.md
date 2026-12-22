@@ -128,7 +128,7 @@ Content-Type: application/json
 }
 ```
 
-`stripeEventType` is one of `checkout.session.completed`, `customer.subscription.created`, `customer.subscription.updated`, or `customer.subscription.deleted`. `stripeStatus` is the subscription status (`active`, `trialing`, `past_due`, `canceled`, `unpaid`, `incomplete`, `incomplete_expired`, or `paused`). For `customer.subscription.deleted`, send `canceled`; this server stores `canceled` even if the body says otherwise.
+`stripeEventType` is one of `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `customer.subscription.created`, `customer.subscription.updated`, or `customer.subscription.deleted`. `stripeStatus` is the subscription status (`active`, `trialing`, `past_due`, `canceled`, `unpaid`, `incomplete`, `incomplete_expired`, or `paused`). For `customer.subscription.deleted`, send `canceled`. This server stores `canceled` even if the body says otherwise.
 
 A 200 body:
 
@@ -145,7 +145,9 @@ A 200 body:
 }
 ```
 
-`apiKey` is present only when `created` is true. A repeated `stripeEventId` returns the current account with `duplicate: true` and no key. `409` and `{ "error": "email_in_use" }` means that email already belongs to a different account; do not retry that event. `500` and `{ "error": "request_failed" }` means retry.
+`apiKey` is present only when `created` is true. Repeated event IDs return `duplicate: true` and no key. A stale update or a cancellation before account creation can return `ignored: true` without account fields. Skip any pending activation email in this case. A canceled or expired subscription ID stays closed even after the account switches to a new subscription. New subscriptions use new IDs.
+
+A 409 with `email_in_use` means the address belongs to a different account. Skip retries for that event. Retry a 500 with `request_failed`.
 
 Free signup is not a Stripe event. The landing Worker calls:
 
@@ -193,21 +195,17 @@ A 200 body:
 
 These routes are not for the browser. The billing secret stays on the two Workers.
 
-### Landing follow-up
+### Landing integration
 
-In `worker/webhook.ts`, when the plan is `hosted`, do not sign a commercial license and do not email a license key.
+The landing Worker checks Stripe's signature and matches the Payment Link and recurring Price IDs against its catalog. It sends hosted subscriptions to this Worker and handles commercial license issuance separately.
 
-1. On `checkout.session.completed`, if metadata `plan` is `hosted` and `payment_status` is `paid`, POST `/internal/billing` with `stripeStatus: "active"` and the subscription id. Store `hosted` on that subscription the same way `monthly` and `annual` are stored today, so later subscription events still know the product. Skip storage only when you also set subscription metadata `plan=hosted` and read it on every event.
-2. On `customer.subscription.created` and `customer.subscription.updated`, if the stored plan or metadata `plan` is `hosted`, POST `/internal/billing` with the subscription's `status`.
-3. On `customer.subscription.deleted`, POST `/internal/billing` with `stripeStatus: "canceled"`.
-4. If the response has `apiKey`, email it once with Resend, using the Stripe event id as the idempotency key. If `duplicate` is true, do not send again. If the account already existed, the response has no key; the email can say the hosted plan is now paid and the current key still works.
-5. A non-hosted plan must not call `/internal/billing`.
+1. Handle both `checkout.session.completed` and `checkout.session.async_payment_succeeded`. Require a paid session and check the subscription before granting access.
+2. Forward the status from `customer.subscription.created` and `customer.subscription.updated`. On `customer.subscription.deleted`, send `canceled`. A delayed event cannot reopen a terminal subscription.
+3. Email each new hosted API key once, with the Stripe event ID as the email idempotency key. Existing accounts retain their key after an upgrade. An ignored event must never trigger an activation email.
 
-Pricing page (`src/pages/pricing.astro` and `pricing.md`): add a Hosted card at $19/month for 1,000 tool calls, and a free card at 50 calls. The paid button is a Payment Link. The free button posts to a new landing route that calls `POST /internal/accounts` and emails the key. State that the Free plan may store documents and that the Hosted plan ($19/month) has no data storage. Blame and clause history are not on this plan. This card is not the $499 commercial license, and it is not the free Community license.
+The hosted plan costs $19/month for 1,000 successful tool calls. Free signup uses `POST /internal/accounts` and includes 50 calls per month.
 
-Payment Link: Checkout Session metadata `plan` = `hosted`. Subscription metadata `plan` = `hosted`. Price is $19 USD per month.
-
-New landing settings, same secret value on both Workers:
+Both Workers need the same billing secret.
 
 | Name | Kind | Where |
 | --- | --- | --- |

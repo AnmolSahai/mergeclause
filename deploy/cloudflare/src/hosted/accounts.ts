@@ -36,10 +36,12 @@ export type BillingOutcome =
   | { kind: "created"; account: Account; apiKey: string }
   | { kind: "updated"; account: Account }
   | { kind: "duplicate"; account: Account }
+  | { kind: "ignored"; account: Account | null; duplicate: boolean }
   | { kind: "email_in_use" };
 
 const BILLING_EVENTS = [
   "checkout.session.completed",
+  "checkout.session.async_payment_succeeded",
   "customer.subscription.created",
   "customer.subscription.updated",
   "customer.subscription.deleted",
@@ -48,15 +50,7 @@ const BILLING_EVENTS = [
 type BillingEventType = (typeof BILLING_EVENTS)[number];
 
 export function isBillingEventType(value: string): value is BillingEventType {
-  switch (value) {
-    case "checkout.session.completed":
-    case "customer.subscription.created":
-    case "customer.subscription.updated":
-    case "customer.subscription.deleted":
-      return true;
-    default:
-      return false;
-  }
+  return BILLING_EVENTS.some((type) => type === value);
 }
 
 export async function createAccount(db: D1Database, email: string, plan: HostedPlan, now: Date): Promise<{ account: Account; apiKey: string }> {
@@ -116,38 +110,65 @@ export async function rotateApiKey(db: D1Database, accountId: string, now: Date)
 
 export async function applyBilling(db: D1Database, input: BillingInput, now: Date): Promise<BillingOutcome> {
   const seen = await db.prepare("SELECT stripe_event_id FROM billing_events WHERE stripe_event_id = ?").bind(input.stripeEventId).first();
-  if (seen) {
-    const account = await findBillingAccount(db, input);
-    if (!account) throw new Error("billing event stored without an account");
-    return { kind: "duplicate", account };
-  }
+  if (seen) return existingOutcome(await findBillingAccount(db, input), input, true);
 
   const status = appliedStatus(input);
   const plan = planForStripeStatus(status);
-  const found = await findBillingAccount(db, input);
-  if (!found) {
-    try {
-      return { kind: "created", ...(await insertBillingAccount(db, input, plan, status, now)) };
-    } catch (error) {
-      if (constraintKind(error) !== "email") throw error;
-      return { kind: "email_in_use" };
-    }
-  }
-
-  const taken = await getAccountByEmail(db, input.email);
-  if (taken && taken.id !== found.id) return { kind: "email_in_use" };
+  const nowIso = now.toISOString();
+  const record = db.prepare("INSERT INTO billing_events (stripe_event_id, received_at) VALUES (?, ?)").bind(input.stripeEventId, nowIso);
 
   try {
-    const account = await updateBillingAccount(db, found.id, input, plan, status, now);
-    return { kind: "updated", account };
-  } catch (error) {
-    if (constraintKind(error) === "event") {
-      const account = await getAccount(db, found.id);
-      if (!account) throw error;
-      return { kind: "duplicate", account };
+    if (isTerminal(status)) {
+      // Subscription IDs never reopen. Persist the terminal fact even if this
+      // arrives before checkout or after the account switches subscriptions.
+      await db.batch([
+        record,
+        db.prepare("INSERT OR IGNORE INTO billing_events (stripe_event_id, received_at) VALUES (?, ?)").bind(terminalKey(input), nowIso),
+        db.prepare(
+          `UPDATE accounts SET plan = 'free', stripe_status = ?, updated_at = ?
+           WHERE stripe_subscription_id = ? AND COALESCE(stripe_status, '') NOT IN ('canceled', 'incomplete_expired')`,
+        ).bind(status, nowIso, input.stripeSubscriptionId),
+      ]);
+      return existingOutcome(await findBillingAccount(db, input), input, false);
     }
+
+    const found = await findBillingAccount(db, input);
+    if (!found) {
+      return await insertBillingAccount(db, input, plan, status, nowIso, record);
+    }
+    const taken = await getAccountByEmail(db, input.email);
+    if (taken && taken.id !== found.id) return { kind: "email_in_use" };
+
+    const account = await updateBillingAccount(db, found.id, input, plan, status, nowIso, record);
+    return existingOutcome(account, input, false);
+  } catch (error) {
+    // The transaction starts with record, so a concurrent duplicate rolls
+    // back without changing the account or minting another usable key.
+    if (constraintKind(error) === "event") return existingOutcome(await findBillingAccount(db, input), input, true);
+    if (constraintKind(error) === "email") return { kind: "email_in_use" };
     throw error;
   }
+}
+
+function isTerminal(status: string | null): boolean {
+  return status === "canceled" || status === "incomplete_expired";
+}
+
+// Stripe event IDs always start with evt_. This disjoint namespace makes
+// subscription closure durable without relying on webhook arrival order.
+function terminalKey(input: BillingInput): string {
+  return `terminal:${input.stripeSubscriptionId}`;
+}
+
+function existingOutcome(account: Account | null, input: BillingInput, duplicate: boolean): BillingOutcome {
+  if (
+    !account ||
+    account.stripeSubscriptionId !== input.stripeSubscriptionId ||
+    (isTerminal(account.stripeStatus) && (!isTerminal(appliedStatus(input)) || input.stripeEventType.startsWith("checkout.")))
+  ) {
+    return { kind: "ignored", account, duplicate };
+  }
+  return { kind: duplicate ? "duplicate" : "updated", account };
 }
 
 export function publicAccount(account: Account): { accountId: string; email: string; plan: HostedPlan; limit: number } {
@@ -182,25 +203,28 @@ async function insertBillingAccount(
   input: BillingInput,
   plan: HostedPlan,
   status: string,
-  now: Date,
-): Promise<{ account: Account; apiKey: string }> {
+  nowIso: string,
+  record: D1PreparedStatement,
+): Promise<BillingOutcome> {
   const minted = mintApiKey();
   const id = newAccountId();
-  const nowIso = now.toISOString();
   await db.batch([
+    record,
     db
       .prepare(
         `INSERT INTO accounts (
           id, email, plan, stripe_customer_id, stripe_subscription_id, stripe_status, created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+        ) SELECT ?, ?, ?, ?, ?, ?, ?, ?
+          WHERE NOT EXISTS (SELECT 1 FROM billing_events WHERE stripe_event_id = ?)`,
       )
-      .bind(id, input.email, plan, input.stripeCustomerId, input.stripeSubscriptionId, status, nowIso, nowIso),
+      .bind(id, input.email, plan, input.stripeCustomerId, input.stripeSubscriptionId, status, nowIso, nowIso, terminalKey(input)),
     await insertKey(db, id, minted, nowIso),
-    db.prepare("INSERT INTO billing_events (stripe_event_id, received_at) VALUES (?, ?)").bind(input.stripeEventId, nowIso),
   ]);
   const account = await getAccount(db, id);
-  if (!account) throw new Error("account missing after billing insert");
-  return { account, apiKey: minted };
+  if (!account || isTerminal(account.stripeStatus) || account.stripeSubscriptionId !== input.stripeSubscriptionId) {
+    return { kind: "ignored", account, duplicate: false };
+  }
+  return { kind: "created", account, apiKey: minted };
 }
 
 async function updateBillingAccount(
@@ -209,12 +233,17 @@ async function updateBillingAccount(
   input: BillingInput,
   plan: HostedPlan,
   status: string,
-  now: Date,
+  nowIso: string,
+  record: D1PreparedStatement,
 ): Promise<Account> {
-  const nowIso = now.toISOString();
-  // An email can match a replacement subscription. Check the current ID at
-  // write time so a delayed downgrade is recorded without changing that account.
   await db.batch([
+    record,
+    // Preserve terminal rows written by older Workers before replacing an ID.
+    db.prepare(
+      `INSERT OR IGNORE INTO billing_events (stripe_event_id, received_at)
+       SELECT 'terminal:' || stripe_subscription_id, ? FROM accounts
+       WHERE id = ? AND stripe_subscription_id IS NOT NULL AND stripe_status IN ('canceled', 'incomplete_expired')`,
+    ).bind(nowIso, accountId),
     db
       .prepare(
         `UPDATE accounts SET
@@ -225,10 +254,10 @@ async function updateBillingAccount(
           stripe_status = ?,
           updated_at = ?
         WHERE id = ?
-          AND (? = 'paid' OR stripe_subscription_id IS NULL OR stripe_subscription_id = ?)`,
+          AND (? = 'paid' OR stripe_subscription_id IS NULL OR stripe_subscription_id = ?)
+          AND NOT EXISTS (SELECT 1 FROM billing_events WHERE stripe_event_id = ?)`,
       )
-      .bind(input.email, plan, input.stripeCustomerId, input.stripeSubscriptionId, status, nowIso, accountId, plan, input.stripeSubscriptionId),
-    db.prepare("INSERT INTO billing_events (stripe_event_id, received_at) VALUES (?, ?)").bind(input.stripeEventId, nowIso),
+      .bind(input.email, plan, input.stripeCustomerId, input.stripeSubscriptionId, status, nowIso, accountId, plan, input.stripeSubscriptionId, terminalKey(input)),
   ]);
   const account = await getAccount(db, accountId);
   if (!account) throw new Error("account missing after billing update");
@@ -237,9 +266,11 @@ async function updateBillingAccount(
 
 async function insertKey(db: D1Database, accountId: string, apiKey: string, nowIso: string): Promise<D1PreparedStatement> {
   const hash = await sha256Hex(apiKey);
+  // The preceding billing insert can be skipped when a cancellation won the race.
   return db
-    .prepare("INSERT INTO api_keys (key_hash, account_id, prefix, created_at, revoked_at) VALUES (?, ?, ?, ?, NULL)")
-    .bind(hash, accountId, keyPrefix(apiKey), nowIso);
+    .prepare(`INSERT INTO api_keys (key_hash, account_id, prefix, created_at, revoked_at)
+              SELECT ?, id, ?, ?, NULL FROM accounts WHERE id = ?`)
+    .bind(hash, keyPrefix(apiKey), nowIso, accountId);
 }
 
 function newAccountId(): string {

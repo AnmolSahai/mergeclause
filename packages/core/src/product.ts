@@ -5,4 +5,4 @@
 export const PRODUCT_SLUG = "mergeclause";
 export const PRODUCT_TITLE = "mergeclause";
 export const STORE_DIR = ".mergeclause";
-export const PRODUCT_VERSION = "0.1.0";
+export const PRODUCT_VERSION = "0.2.0";

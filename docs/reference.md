@@ -213,7 +213,7 @@ The same operations are MCP tools `doc_read_text`, `doc_list_revisions`, `doc_ac
 npx mergeclause diff contract.docx return.pdf --semantic
 ```
 
-`0.1.0` is on npm. To run the build from your checkout, use `node packages/cli/dist/index.js`.
+Check the published version with `npm view mergeclause version`. To run the build from your checkout, use `node packages/cli/dist/index.js`.
 
 ### Deploy on Docker
 
@@ -248,7 +248,7 @@ The same JSON works for Claude Code (`.mcp.json`) and Cursor (`.cursor/mcp.json`
 }
 ```
 
-The server name is `mergeclause`, version `0.1.0`. The stdio server exposes these tools:
+The server name is `mergeclause`, version `0.2.0`. The stdio server exposes these tools:
 
 | Tool | What it does |
 | --- | --- |

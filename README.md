@@ -58,7 +58,7 @@ npx mergeclause merge --base base.docx --left left.docx --right right.docx --out
 npx mergeclause check --rules playbook.yaml contract.docx
 ```
 
-`mergeclause`, `mergeclause-mcp`, and `mergeclause-core` 0.1.0 are on npm. After `pnpm build`, run `node packages/cli/dist/index.js` from the repository root.
+This checkout targets `mergeclause`, `mergeclause-mcp`, and `mergeclause-core` 0.2.0. After `pnpm build`, run `node packages/cli/dist/index.js` from the repository root.
 
 ## Hosted MCP
 

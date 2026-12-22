@@ -9,7 +9,7 @@ A synthetic MSA and the counterparty's return. Open this folder in Claude Code. 
 
 Replace `mc_live_REPLACE_ME` in `.mcp.json` with a key from [mergeclause.com](https://mergeclause.com). A lost or rotated key is handled at [mergeclause.com/manage](https://mergeclause.com/manage). The free hosted plan is 50 calls per UTC month. $19/month is 1,000 calls.
 
-`npx -y mergeclause-mcp` runs `mergeclause-mcp` 0.1.0 from npm. From a checkout of this repository, the same server is `node packages/mcp/dist/bin.js` after `pnpm build`.
+`npx -y mergeclause-mcp` runs the published server from npm. From a checkout of this repository, the same server is `node packages/mcp/dist/bin.js` after `pnpm build`.
 
 ## 60 seconds
 

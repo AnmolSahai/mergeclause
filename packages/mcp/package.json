@@ -1,6 +1,6 @@
 {
   "name": "mergeclause-mcp",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "MCP server for mergeclause semantic diff, three-way merge, and playbook lint.",
   "mcpName": "io.github.AnmolSahai/mergeclause",
   "license": "AGPL-3.0-only",

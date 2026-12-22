@@ -1,6 +1,6 @@
 # Comparing contracts in a browser
 
-The `mergeclause-core/browser` entry point in this checkout compares documents in memory. The published 0.1.0 package predates that entry. To try it before the next release, build and pack the core from the repository root and install the resulting tarball in the browser project.
+The `mergeclause-core/browser` entry point compares documents in memory. It requires `mergeclause-core` 0.2.0 or later. To use a local build, pack the core from the repository root and install the resulting tarball in the browser project.
 
 ```sh
 pnpm install --frozen-lockfile

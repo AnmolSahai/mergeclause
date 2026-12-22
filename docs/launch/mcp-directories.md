@@ -1,6 +1,6 @@
 # MCP directory submissions
 
-Do not submit any of these from the repository. Nothing in this file has been sent. The npm packages are published at 0.1.0. Submit on launch day. The listing text below is paste-ready.
+Do not submit any of these from the repository. Nothing in this file has been sent. Submit on launch day after verifying the npm release. The listing text below is paste-ready.
 
 Checked on 2026-12-10.
 
@@ -31,7 +31,7 @@ mergeclause merges two edited Word contracts into native tracked changes, diffs 
 | Homepage | https://mergeclause.com |
 | Repository | https://github.com/AnmolSahai/mergeclause |
 | Remote | https://mcp.mergeclause.com/mcp |
-| npm | `mergeclause-mcp` (stdio). Also `mergeclause` and `mergeclause-core`. Published on npm at 0.1.0. |
+| npm | `mergeclause-mcp` (stdio). Also `mergeclause` and `mergeclause-core`. Version 0.2.0. |
 | Tools | `usage`, `doc_semantic_diff`, `doc_three_way_merge`, `doc_resolve_conflict`, `doc_lint_playbook`, `doc_read_text`, `doc_list_revisions`, `doc_accept_revisions`, `doc_reject_revisions`, `doc_trace_merge` |
 | Auth | `Authorization: Bearer mc_live_...`, or OAuth |
 | Support | hello@mergeclause.com |
@@ -44,7 +44,7 @@ Schema in `server.json`: `https://static.modelcontextprotocol.io/schemas/2025-12
 
 `packages/mcp/package.json` has `mcpName` set to `io.github.AnmolSahai/mergeclause`. That string has to match `server.json` `name`. The registry checks it on npm after the package is published.
 
-1. `mergeclause-core`, `mergeclause-mcp`, and `mergeclause` 0.1.0 are already on npm. Check with `npm view mergeclause-mcp version`.
+1. Verify that `npm view mergeclause-mcp version` matches the package version in `server.json`.
 2. Install the publisher. This downloads a binary. It does not publish:
 
 ```bash
