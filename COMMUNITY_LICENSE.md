@@ -1,7 +1,5 @@
 # mergeclause Community License
 
-> **Draft, pending attorney review.** This is not legal advice and it is not in force. It is the grant the project intends to offer. Do not treat it as a finished license until the copyright holder adopts a reviewed version.
-
 This is a free commercial license. It is not the AGPL. It gives the same use rights as the paid commercial license in [COMMERCIAL_LICENSE.md](COMMERCIAL_LICENSE.md). It includes no support commitment.
 
 The software in this repository stays AGPL-3.0. This file is a separate grant from the copyright holder. If you do not qualify, or you do not accept this license, the AGPL in [LICENSE](LICENSE) applies to your use.
@@ -64,7 +62,3 @@ If any eligibility test was false when you accepted this license, or becomes fal
 ## No warranty
 
 mergeclause is provided as is, without warranty of any kind, to the extent the law allows. The copyright holder is not liable for damages arising out of this license or the software, to the extent the law allows. This section survives the end of the license.
-
-## Not part of the license
-
-Counsel still has to adopt this text. This draft uses the four tests above. It does not add Syncfusion's separate cap of ten employees, its university exclusion, or a requirement to write a case study. Those are not terms of this draft.

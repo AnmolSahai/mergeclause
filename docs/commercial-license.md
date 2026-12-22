@@ -5,7 +5,7 @@ Three licenses. The check never blocks or changes a command. There is no nag ban
 | License | Price | Who |
 | --- | --- | --- |
 | AGPL-3.0 (`LICENSE`) | Free | Open source. Comply with the AGPL. |
-| Community (`COMMUNITY_LICENSE.md`) | Free | Annual gross revenue under US$1M, 5 or fewer developers using mergeclause, not a government entity, and not more than US$3M in outside funding. The organization attests itself. Same use rights as the paid license. No support commitment. Draft, pending attorney review. |
+| Community (`COMMUNITY_LICENSE.md`) | Free | Annual gross revenue under US$1M, 5 or fewer developers using mergeclause, not a government entity, and not more than US$3M in outside funding. The organization attests itself. Same use rights as the paid license. No support commitment. |
 | Commercial (`COMMERCIAL_LICENSE.md`) | $499/month or $4,990/year | Everyone else who wants those commercial rights. No time-limited free trial. |
 
 ## Where the key lives
