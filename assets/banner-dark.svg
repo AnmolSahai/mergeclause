@@ -2,7 +2,7 @@
   <title>mergeclause</title>
   <desc>Headless version control for Word and PDF contracts.</desc>
   <rect width="1200" height="300" fill="#111210"/>
-  <text x="64" y="78" fill="#A7A69E" font-family="Inter, Helvetica, Arial, sans-serif" font-size="13" font-weight="600" letter-spacing="1.4">v0.1.0  ·  CLI  ·  SDK  ·  MCP</text>
+  <text x="64" y="78" fill="#A7A69E" font-family="Inter, Helvetica, Arial, sans-serif" font-size="13" font-weight="600" letter-spacing="1.4">v0.2.0  ·  CLI  ·  SDK  ·  MCP</text>
   <text x="64" y="148" fill="#F3F2EC" font-family="Inter, Helvetica, Arial, sans-serif" font-size="58" font-weight="600" letter-spacing="-1.6">mergeclause</text>
   <text x="64" y="190" fill="#A7A69E" font-family="Inter, Helvetica, Arial, sans-serif" font-size="20">Headless version control for Word and PDF contracts.</text>
   <g transform="translate(860 78)" fill="none" stroke="#2C2D2A" stroke-width="1.25">

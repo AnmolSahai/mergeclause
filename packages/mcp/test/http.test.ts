@@ -21,6 +21,28 @@ afterAll(async () => {
 });
 
 describe("mcp http", () => {
+  it("defaults to a local listener when no token is set", async () => {
+    const local = await serveHttp({ port: 0 });
+    try {
+      const health = await fetch(`http://127.0.0.1:${local.port}/health`);
+      expect(health.status).toBe(200);
+    } finally {
+      await local.close();
+    }
+  });
+
+  it.each([
+    { host: "0.0.0.0" },
+    { host: "::", token: "" },
+    { host: "192.0.2.1", token: "   " },
+  ])("requires a token before binding to $host", async (options) => {
+    await expect(serveHttp({ ...options, port: 0 })).rejects.toThrow("MERGECLAUSE_MCP_TOKEN");
+  });
+
+  it("reports an occupied port to the caller", async () => {
+    await expect(serveHttp({ port: server.port })).rejects.toMatchObject({ code: "EADDRINUSE" });
+  });
+
   it("serves health without a token and rejects /mcp without one", async () => {
     const health = await fetch(`http://127.0.0.1:${server.port}/health`);
     expect(health.status).toBe(200);

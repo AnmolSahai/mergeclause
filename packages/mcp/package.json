@@ -1,6 +1,6 @@
 {
   "name": "mergeclause-mcp",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "MCP server for mergeclause semantic diff, three-way merge, and playbook lint.",
   "mcpName": "io.github.AnmolSahai/mergeclause",
   "license": "AGPL-3.0-only",
@@ -29,6 +29,6 @@
   "dependencies": {
     "@modelcontextprotocol/sdk": "1.32.2",
     "mergeclause-core": "workspace:*",
-    "zod": "3.25.76"
+    "zod": "4.6.6"
   }
 }

@@ -1,6 +1,6 @@
 {
   "name": "mergeclause-core",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "DOCX and PDF parsing, semantic diff, playbook lint, and three-way OOXML merge.",
   "license": "AGPL-3.0-only",
   "files": ["dist", "!dist/**/*.map", "README.md", "LICENSE", "COMMERCIAL_LICENSE.md"],
@@ -14,6 +14,10 @@
     ".": {
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
+    },
+    "./browser": {
+      "types": "./dist/browser.d.ts",
+      "import": "./dist/browser.js"
     }
   },
   "scripts": {
@@ -28,6 +32,6 @@
     "jszip": "^3.10.1",
     "pdfjs-dist": "4.10.38",
     "yaml": "^2.8.0",
-    "zod": "3.25.76"
+    "zod": "4.6.6"
   }
 }

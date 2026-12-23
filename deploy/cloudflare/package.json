@@ -1,7 +1,7 @@
 {
   "name": "mergeclause-workers",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.2.0",
   "license": "AGPL-3.0-only",
   "type": "module",
   "scripts": {
@@ -15,7 +15,7 @@
     "@modelcontextprotocol/sdk": "1.32.2",
     "mergeclause-core": "workspace:*",
     "pdfjs-dist": "4.10.38",
-    "zod": "3.25.76"
+    "zod": "4.6.6"
   },
   "devDependencies": {
     "@cloudflare/vitest-plugin": "1.11.1",

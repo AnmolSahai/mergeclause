@@ -58,7 +58,7 @@ npx mergeclause merge --base base.docx --left left.docx --right right.docx --out
 npx mergeclause check --rules playbook.yaml contract.docx
 ```
 
-`mergeclause`, `mergeclause-mcp`, and `mergeclause-core` 0.1.0 are on npm. From this checkout, the same CLI is `pnpm exec mergeclause`.
+This checkout targets `mergeclause`, `mergeclause-mcp`, and `mergeclause-core` 0.2.0. After `pnpm build`, run `node packages/cli/dist/index.js` from the repository root.
 
 ## Hosted MCP
 
@@ -96,7 +96,7 @@ The check never blocks or changes a command. No key is normal AGPL use.
 | License | Price | Who |
 | --- | --- | --- |
 | [AGPLv3](LICENSE) | Free | Open source. Comply with the AGPL. |
-| [Community](COMMUNITY_LICENSE.md) | Free | Under $1M annual gross revenue, 5 or fewer developers, not a government entity, and not more than $3M raised. Exactly $3M still qualifies. Get a key at [mergeclause.com](https://mergeclause.com). |
+| [Community](COMMUNITY_LICENSE.md) | Free | Under $1M annual gross revenue, 5 or fewer developers using mergeclause, not a government entity, and not more than $3M raised. Exactly $3M still qualifies. [Request a Community key](https://mergeclause.com/pricing/#community-signup). |
 | [Commercial](COMMERCIAL_LICENSE.md) | [$499/month](https://buy.stripe.com/6oUeVd08GfKScUL16n0gw03) or [$4,990/year](https://buy.stripe.com/dRm3cv9Jg56e5sjg1h0gw04) | Everyone else who wants those commercial rights. No time-limited free trial. Questions: [hello@mergeclause.com](mailto:hello@mergeclause.com). |
 
 <details>
@@ -110,7 +110,7 @@ cd mergeclause
 pnpm install
 pnpm build
 pnpm generate-fixtures
-pnpm exec mergeclause diff \
+node packages/cli/dist/index.js diff \
   torture-tests/fixtures/02-sneaky-pdf-return/msa.docx \
   torture-tests/fixtures/02-sneaky-pdf-return/return.pdf \
   --semantic

@@ -45,6 +45,28 @@ async function createFree(email: string): Promise<{ accountId: string; apiKey: s
   return JSON.parse(text) as { accountId: string; apiKey: string; plan: string; limit: number };
 }
 
+function billingFixture() {
+  const suffix = crypto.randomUUID().replace(/-/gu, "");
+  const email = `resubscribe-${suffix}@example.com`;
+  async function bill(subscription: string, event: string, type: string, status = "active", address = email) {
+    const response = await call("/internal/billing", {
+      method: "POST",
+      headers: { authorization: BILLING, "content-type": "application/json" },
+      body: JSON.stringify({
+        email: address,
+        stripeCustomerId: `cus_${subscription}_${suffix}`,
+        stripeSubscriptionId: `sub_${subscription}_${suffix}`,
+        stripeStatus: status,
+        stripeEventId: `evt_${event}_${suffix}`,
+        stripeEventType: type,
+      }),
+    });
+    expect(response.status).toBe(200);
+    return response.json<{ accountId?: string; plan?: string; stripeStatus?: string; duplicate: boolean; ignored?: boolean }>();
+  }
+  return { suffix, email, bill };
+}
+
 function toolCall(id: number, name: string, args: Record<string, unknown> = {}): string {
   return JSON.stringify({ jsonrpc: "2.0", id, method: "tools/call", params: { name, arguments: args } });
 }
@@ -301,6 +323,96 @@ describe("hosted MCP", () => {
     const overFreeResult = overFree.json.result as { isError: boolean; content: Array<{ text: string }> };
     expect(overFreeResult.isError).toBe(true);
     expect(overFreeResult.content[0]?.text).toContain("free");
+  });
+
+  it("keeps a replacement subscription paid when the previous cancellation arrives late", async () => {
+    const { suffix, bill } = billingFixture();
+    const first = await bill("old", "first", "checkout.session.completed");
+    const replacement = await bill("new", "second", "checkout.session.completed");
+    expect(replacement).toMatchObject({ accountId: first.accountId, plan: "paid", created: false });
+
+    for (const duplicate of [false, true]) {
+      const late = await bill("old", "late", "customer.subscription.deleted");
+      expect(late).toMatchObject({ accountId: first.accountId, plan: "paid", stripeStatus: "active", duplicate });
+      expect(late).not.toHaveProperty("apiKey");
+    }
+    const stale = await bill("old", "stale", "checkout.session.completed");
+    expect(stale).toMatchObject({ accountId: first.accountId, plan: "paid", ignored: true });
+    const row = await database()
+      .prepare("SELECT stripe_customer_id, stripe_subscription_id FROM accounts WHERE id = ?")
+      .bind(first.accountId)
+      .first();
+    expect(row).toEqual({ stripe_customer_id: `cus_new_${suffix}`, stripe_subscription_id: `sub_new_${suffix}` });
+
+    const current = await bill("new", "current", "customer.subscription.deleted");
+    expect(current).toMatchObject({ plan: "free", stripeStatus: "canceled" });
+  });
+
+  it.each(["canceled", "incomplete_expired"])("keeps %s terminal across late events and resubscription", async (status) => {
+    const { bill, email } = billingFixture();
+    const free = await createFree(email);
+    await bill("old", "first", "checkout.session.completed");
+    const closed = await bill("old", "closed", "customer.subscription.updated", status);
+    expect(closed).toMatchObject({ plan: "free", limit: 50, stripeStatus: status });
+    for (const [event, type, duplicate] of [
+      ["first", "checkout.session.completed", true],
+      ["delayed", "customer.subscription.updated", false],
+      ["delayed", "customer.subscription.updated", true],
+      ["payment", "checkout.session.async_payment_succeeded", false],
+    ] as const) {
+      const stale = await bill("old", event, type);
+      expect(stale).toMatchObject({ accountId: free.accountId, plan: "free", stripeStatus: status, ignored: true, duplicate });
+      expect(stale).not.toHaveProperty("apiKey");
+    }
+    const next = await bill("new", "resubscribe", "checkout.session.async_payment_succeeded");
+    expect(next).toMatchObject({ accountId: free.accountId, plan: "paid", limit: 1000 });
+    const replay = await bill("old", "superseded", "customer.subscription.created");
+    expect(replay).toMatchObject({ plan: "paid", ignored: true });
+    const ended = await bill("new", "ended", "customer.subscription.deleted");
+    expect(ended).toMatchObject({ plan: "free", stripeStatus: "canceled" });
+  });
+
+  it("never creates accounts or keys when cancellation arrives before checkout", async () => {
+    const { bill, email } = billingFixture();
+    const before = await database().prepare("SELECT COUNT(*) AS n FROM api_keys").first();
+    const canceled = await bill("old", "end", "customer.subscription.deleted");
+    expect(canceled).toMatchObject({ ignored: true, created: false, duplicate: false });
+    for (const duplicate of [false, true]) {
+      const replay = await bill("old", "late", "checkout.session.completed");
+      expect(replay).toMatchObject({ ignored: true, created: false, duplicate });
+      expect(replay).not.toHaveProperty("apiKey");
+    }
+    expect(await database().prepare("SELECT * FROM accounts WHERE email = ?").bind(email).first()).toBeNull();
+    expect(await database().prepare("SELECT COUNT(*) AS n FROM api_keys").first()).toEqual(before);
+    const replacement = await bill("new", "paid", "checkout.session.completed");
+    expect(replacement).toMatchObject({ plan: "paid", created: true });
+    const stale = await bill("old", "other", "customer.subscription.updated", "active", `other-${email}`);
+    expect(stale).toMatchObject({ ignored: true, created: false });
+    expect(stale).not.toHaveProperty("apiKey");
+  });
+
+  it("keeps a concurrent cancellation and checkout on the free plan", async () => {
+    const { bill, email } = billingFixture();
+    const free = await createFree(email);
+    await Promise.all([
+      bill("race", "paid", "checkout.session.completed"),
+      bill("race", "end", "customer.subscription.deleted"),
+    ]);
+    const stale = await bill("race", "delayed", "customer.subscription.updated");
+    expect(stale).toMatchObject({ accountId: free.accountId, plan: "free", ignored: true });
+    const late = await bill("race", "retry", "checkout.session.completed", "canceled");
+    expect(late).toMatchObject({ accountId: free.accountId, plan: "free", ignored: true });
+  });
+
+  it("protects canceled rows written before subscription markers existed", async () => {
+    const { bill, suffix, email } = billingFixture();
+    const { accountId } = await createFree(email);
+    await database().prepare("UPDATE accounts SET stripe_subscription_id = ?, stripe_status = 'canceled' WHERE id = ?")
+      .bind(`sub_old_${suffix}`, accountId).run();
+    const next = await bill("new", "new", "checkout.session.completed");
+    expect(next).toMatchObject({ plan: "paid", accountId });
+    const replay = await bill("old", "late", "customer.subscription.updated");
+    expect(replay).toMatchObject({ plan: "paid", ignored: true });
   });
 
   it("rotates an API key and refuses to move an email onto another account", async () => {

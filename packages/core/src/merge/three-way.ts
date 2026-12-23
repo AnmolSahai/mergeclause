@@ -91,7 +91,7 @@ interface Row {
 
 type InsertPlan =
   | { type: "insert"; clause: Clause; author: "left" | "right" }
-  | { type: "conflict"; left: Clause; right: Clause; conflictId: string; paraId: string };
+  | { type: "conflict"; left: Clause; right: Clause; conflictId: string };
 
 export async function mergeFiles(options: {
   basePath: string;
@@ -162,7 +162,6 @@ export async function mergeDocuments(input: MergeInput): Promise<MergeResult> {
     for (const plan of plans) {
       if (plan.type === "conflict") {
         plan.conflictId = String(conflictCounter);
-        plan.paraId = allocateParaId(usedParaIds);
         conflictCounter += 1;
       }
     }
@@ -172,22 +171,22 @@ export async function mergeDocuments(input: MergeInput): Promise<MergeResult> {
   assertKnownResolutions(rows, insertPlans, resolutions);
   applyResolutions(rows, insertPlans, resolutions);
 
-  const extras: CommentDraft[] = [];
+  // Clause IDs identify a single row even when w14:paraId is absent or repeated.
+  const extras: Array<CommentDraft & { baseId: string }> = [];
   for (const row of rows) {
     if (row.status !== "conflict" || !row.conflictId) continue;
-    extras.push(conflictDraft(row, leftView, rightView, leftAuthor, rightAuthor, date));
+    extras.push({ baseId: row.base.id, ...conflictDraft(row, leftView, rightView, leftAuthor, rightAuthor, date) });
   }
-  const paraIdOfAnchor = new Map(input.base.ast.clauses.flatMap((clause) => (clause.paraId ? [[clause.id, clause.paraId] as const] : [])));
-  const firstParaId = input.base.ast.clauses.find((clause) => clause.paraId)?.paraId;
+  const firstBaseId = input.base.ast.clauses[0]?.id;
   for (const [anchor, plans] of insertPlans) {
-    const host = anchor === null ? firstParaId : paraIdOfAnchor.get(anchor);
+    const host = anchor ?? firstBaseId;
     for (const plan of plans) {
       if (plan.type !== "conflict") continue;
-      const anchorParaId = host ?? plan.paraId;
+      if (!host) throw new MergeclauseError("no base paragraph for conflict comment", 3, "invalid");
       extras.push({
         author: PRODUCT_TITLE,
         date,
-        ...(anchorParaId ? { anchorParaId } : {}),
+        baseId: host,
         text: conflictText({
           id: plan.conflictId,
           label: clauseConflictLabel(plan.left),
@@ -247,16 +246,18 @@ export async function mergeDocuments(input: MergeInput): Promise<MergeResult> {
   collectSpans(input.left.ast.comments, input.left.ast.clauses, leftView);
   collectSpans(input.right.ast.comments, input.right.ast.clauses, rightView);
 
-  const conflictIdsByPara = new Map<string, string[]>();
-  for (const comment of mergedComments.comments) {
-    if (inputKeys.has(commentKey(comment)) || !comment.anchorParaId) continue;
-    const list = conflictIdsByPara.get(comment.anchorParaId) ?? [];
-    list.push(comment.id);
-    conflictIdsByPara.set(comment.anchorParaId, list);
+  const conflictIdsByBase = new Map<string, string[]>();
+  for (const draft of extras) {
+    const key = commentKey(draft);
+    const id = idByKey.get(key);
+    if (!id || inputKeys.has(key)) continue;
+    const list = conflictIdsByBase.get(draft.baseId) ?? [];
+    list.push(id);
+    conflictIdsByBase.set(draft.baseId, list);
   }
   const orphanInsertIds = new Map<string, string[]>();
   for (const [anchor, plans] of insertPlans) {
-    const host = anchor === null ? firstParaId : paraIdOfAnchor.get(anchor);
+    const host = anchor ?? firstBaseId;
     if (!host) continue;
     for (const plan of plans) {
       if (plan.type !== "conflict") continue;
@@ -294,7 +295,7 @@ export async function mergeDocuments(input: MergeInput): Promise<MergeResult> {
   }
   for (const row of rows) {
     const paraId = row.base.paraId;
-    const extraIds = paraId ? [...(conflictIdsByPara.get(paraId) ?? []), ...(orphanInsertIds.get(paraId) ?? [])] : [];
+    const extraIds = [...(conflictIdsByBase.get(row.base.id) ?? []), ...(orphanInsertIds.get(row.base.id) ?? [])];
     let piece = renderRow(row, leftView, rightView, leftAuthor, rightAuthor, date, extraIds, warnings);
     const spans = spansByBase.get(row.base.id) ?? [];
     if (spans.length > 0) piece = { xml: placeCommentSpans(piece.xml, spans), frozen: false };
@@ -494,7 +495,7 @@ function pairInsertedClauses(left: readonly Clause[], right: readonly Clause[]):
       plans.push({ type: "insert", clause: leftClause, author: "left" });
       continue;
     }
-    plans.push({ type: "conflict", left: leftClause, right: rightClause, conflictId: "", paraId: "" });
+    plans.push({ type: "conflict", left: leftClause, right: rightClause, conflictId: "" });
   }
   left.forEach((clause, index) => {
     if (!usedLeft.has(index)) plans.push({ type: "insert", clause, author: "left" });
@@ -692,7 +693,6 @@ function conflictDraft(
   return {
     author: PRODUCT_TITLE,
     date,
-    ...(row.base.paraId ? { anchorParaId: row.base.paraId } : {}),
     text: conflictText({
       id: row.conflictId ?? "",
       label: clauseConflictLabel(row.base),

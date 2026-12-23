@@ -27,7 +27,7 @@ import {
   traceFiles,
   writeRevisedCopy,
 } from "mergeclause-core";
-import { serveHttp, serveStdio } from "mergeclause-mcp";
+import { DEFAULT_HTTP_HOST, serveHttp, serveStdio } from "mergeclause-mcp";
 
 export interface Io {
   stdout: (chunk: string) => void;
@@ -235,7 +235,7 @@ export async function main(argv: string[], io: Io = defaultIo): Promise<number> 
     .description("Serve the contract tools over MCP stdio, or streamable HTTP with --http")
     .option("--http", "serve streamable HTTP instead of stdio")
     .option("--port <port>", "HTTP port", process.env.PORT ?? "8787")
-    .option("--host <host>", "HTTP host", process.env.HOST ?? "0.0.0.0")
+    .option("--host <host>", "HTTP host (set MERGECLAUSE_MCP_TOKEN beyond localhost)", process.env.HOST ?? DEFAULT_HTTP_HOST)
     .action(async (opts: { http?: boolean; port: string; host: string }) => {
       if (!opts.http) {
         await serveStdio();

@@ -92,6 +92,13 @@ async function bill(db: D1Database, body: unknown, now: Date): Promise<Response>
       return json({ ...publicAccount(outcome.account), stripeStatus: outcome.account.stripeStatus, created: false, duplicate: false });
     case "duplicate":
       return json({ ...publicAccount(outcome.account), stripeStatus: outcome.account.stripeStatus, created: false, duplicate: true });
+    case "ignored":
+      return json({
+        ...(outcome.account ? { ...publicAccount(outcome.account), stripeStatus: outcome.account.stripeStatus } : {}),
+        ignored: true,
+        created: false,
+        duplicate: outcome.duplicate,
+      });
     case "email_in_use":
       return json({ error: "email_in_use" }, 409);
     default: {

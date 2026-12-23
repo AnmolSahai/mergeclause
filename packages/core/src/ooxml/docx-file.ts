@@ -1,11 +1,8 @@
 import { readFile } from "node:fs/promises";
 import JSZip from "jszip";
 import { replaceFile } from "../fs/replace-file.js";
-import { openOfficeZip } from "./safe-zip.js";
+import { openOfficeZip, ZIP_DATE } from "./safe-zip.js";
 import { assertWellFormed } from "./xml.js";
-
-// Local components, not UTC. JSZip stores the DOS timestamp from local fields, and the worker's zone is not Node's.
-const ZIP_DATE = new Date(2026, 0, 15, 0, 0, 0);
 
 export class DocxFile {
   private constructor(

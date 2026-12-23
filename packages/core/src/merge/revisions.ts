@@ -122,8 +122,12 @@ export function traceClauses(
   const leftOf = alignedSide(base, left);
   const rightOf = alignedSide(base, right);
   const baseByPara = new Map<string, Clause[]>();
+  const predictionsWithoutId = new Set<string>();
   for (const clause of base) {
-    if (!clause.paraId) continue;
+    if (!clause.paraId) {
+      predictionsWithoutId.add(predictText(clause.text, leftOf.get(clause.id), rightOf.get(clause.id)));
+      continue;
+    }
     const list = baseByPara.get(clause.paraId) ?? [];
     list.push(clause);
     baseByPara.set(clause.paraId, list);
@@ -140,6 +144,7 @@ export function traceClauses(
     }
     const text = clause.text;
     if (!anchor) {
+      if (!clause.paraId && predictionsWithoutId.has(text)) continue;
       const known = left.some((item) => item.text === text) || right.some((item) => item.text === text);
       if (!known && text.length > 0) {
         issues.push({ ...(clause.paraId ? { paraId: clause.paraId } : {}), text, reason: "inserted text is not in left or right" });

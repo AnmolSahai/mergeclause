@@ -119,7 +119,7 @@ export function lintDocument(doc: DocumentAst, playbook: Playbook): LintViolatio
   for (const rule of playbook.numeric_caps) {
     for (const clause of doc.clauses) {
       if (!clause.text.toLowerCase().includes(rule.match.toLowerCase())) continue;
-      const values = rule.unit ? valuesNearUnit(clause.text, rule.unit) : numericValues(clause.body).map(Number);
+      const values = rule.unit ? valuesNearUnit(clause.body, rule.unit) : numericValues(clause.body).map(Number);
       const offenders = values.filter((value) => value > rule.max);
       if (offenders.length === 0) continue;
       const worst = Math.max(...offenders);
